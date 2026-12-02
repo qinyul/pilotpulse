@@ -1,0 +1,73 @@
+# PilotPulse
+
+Monorepo boilerplate for **PilotPulse** — an On-Demand Talent & Pilot Request Hub combining **TypeScript (Next.js + Node.js/Express + Prisma)** and **Python (Django 5 + Django REST Framework)** over a shared **PostgreSQL 16** database.
+
+## Architecture Overview
+
+```text
+pilotpulse/
+├── apps/
+│   ├── web/                  # Next.js (App Router) + TypeScript + Tailwind CSS (:3000)
+│   └── api/                  # Node.js + Express + TypeScript + Prisma (:4000)
+├── services/
+│   └── matching/             # Python 3.12 + Django 5 + DRF (:8000)
+├── docker-compose.yml        # Postgres 16 + api + matching + web
+├── .env.example              # Shared environment template
+└── .github/workflows/ci.yml  # Lint, typecheck, and unit tests
+```
+
+### Key Architectural Decisions
+
+1. **Single Database, Single Migration Owner:** `apps/api` (Prisma ORM) owns all PostgreSQL schema migrations (`apps/api/prisma/migrations`). `services/matching` (Django) reads the same tables using `managed = False` models to eliminate migration conflicts.
+2. **Auth & RBAC:** `apps/api` issues JWT access tokens (`bcryptjs` password hashing) and enforces role checks (`CLIENT`, `TALENT`, `ADMIN`) plus organization scoping on pilot queries to prevent IDOR.
+3. **Internal Service Security:** `services/matching` protects `/internal/pilots/*` endpoints with `X-Service-Key` or Bearer JWT verification.
+4. **Structured Logging & Safe Projections:** `apps/api` uses Pino with sensitive field redaction (`password`, `authorization`, `token`) and explicit Prisma `select` projections so `passwordHash` is never returned.
+
+## Quick Start (Docker)
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+This starts PostgreSQL 16, runs Prisma migrations + seed automatically, and brings up:
+- **Web:** `http://localhost:3000`
+- **Core API:** `http://localhost:4000/health`
+- **Matching Service:** `http://localhost:8000/internal/health`
+
+## Seed Credentials
+
+All seeded accounts share the development password: `PilotPulse123!`
+
+| Role | Email | Notes |
+| --- | --- | --- |
+| `ADMIN` | `admin@pilotpulse.dev` | Full platform visibility |
+| `CLIENT` | `client@acme.dev` | Scoped to **Acme Ventures** (`2` seeded `CURATING` pilots) |
+| `TALENT` | `talent1@pilotpulse.dev` | TypeScript, Next.js, Node.js, PostgreSQL, Docker |
+| `TALENT` | `talent2@pilotpulse.dev` | Python, Django, PostgreSQL, Data Pipelines, Docker |
+
+## API Map
+
+### Core API (`apps/api` — `:4000`)
+- `GET /health` — Service & database connectivity check
+- `POST /api/auth/login` — Authenticate with email/password and receive a JWT
+- `GET /api/pilots` — List pilot requests (organization-scoped for `CLIENT`)
+- `POST /api/pilots` — Create a pilot request (`CLIENT` / `ADMIN`) and write an `AuditLog` entry
+
+### Matching Service (`services/matching` — `:8000`)
+- `GET /internal/health` — Internal service healthcheck
+- `POST /internal/pilots/<uuid:pilot_id>/score` — Deterministic skill-overlap candidate ranking (requires `X-Service-Key` or Bearer JWT)
+- `GET /internal/pilots/sla-alerts` — Lists `CURATING` pilots approaching or breaching the 48-hour SLA (requires `X-Service-Key` or Bearer JWT)
+
+## Running Tests & Checks Locally
+
+```bash
+# Core API
+cd apps/api && npm install && npx prisma generate && npm run typecheck && npm test
+
+# Matching Service
+cd services/matching && python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt && ruff check . && pytest
+
+# Web App
+cd apps/web && npm install && npm run typecheck && npm run lint
+```

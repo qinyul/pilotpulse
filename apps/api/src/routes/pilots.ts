@@ -1,0 +1,126 @@
+import { Router, Request, Response, NextFunction } from 'express';
+import { PilotStatus, UserRole } from '@prisma/client';
+import { z } from 'zod';
+import { prisma } from '../lib/prisma';
+import { authenticate, requireRole } from '../middleware/auth';
+import { AppError } from '../middleware/errorHandler';
+
+export const pilotsRouter = Router();
+
+const createPilotSchema = z.object({
+  title: z.string().min(3).max(200),
+  description: z.string().min(10).max(5000),
+  requiredSkills: z.array(z.string().min(1)).min(1),
+  budgetHours: z.number().int().positive().max(2000),
+  status: z.enum(['DRAFT', 'CURATING']).default('DRAFT'),
+});
+
+const pilotSelect = {
+  id: true,
+  organizationId: true,
+  createdById: true,
+  title: true,
+  description: true,
+  requiredSkills: true,
+  budgetHours: true,
+  status: true,
+  curationDeadlineAt: true,
+  createdAt: true,
+  updatedAt: true,
+  organization: {
+    select: {
+      id: true,
+      name: true,
+    },
+  },
+  createdBy: {
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+      role: true,
+    },
+  },
+} as const;
+
+pilotsRouter.use(authenticate);
+
+pilotsRouter.get('/', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const user = req.user!;
+
+    // Enforce organization scoping for CLIENT users to prevent IDOR
+    const where =
+      user.role === UserRole.CLIENT
+        ? { organizationId: user.organizationId ?? '__none__' }
+        : user.role === UserRole.TALENT
+          ? {
+              status: {
+                in: [PilotStatus.CURATING, PilotStatus.ACTIVE_PILOT],
+              },
+            }
+          : {};
+
+    const pilots = await prisma.pilotRequest.findMany({
+      where,
+      select: pilotSelect,
+      orderBy: { createdAt: 'desc' },
+    });
+
+    res.status(200).json({ data: pilots });
+  } catch (err) {
+    next(err);
+  }
+});
+
+pilotsRouter.post(
+  '/',
+  requireRole(UserRole.CLIENT, UserRole.ADMIN),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const user = req.user!;
+      if (!user.organizationId) {
+        throw new AppError(400, 'MISSING_ORGANIZATION', 'User must belong to an organization');
+      }
+
+      const payload = createPilotSchema.parse(req.body);
+      const curationDeadlineAt =
+        payload.status === 'CURATING' ? new Date(Date.now() + 48 * 60 * 60 * 1000) : null;
+
+      const pilot = await prisma.$transaction(async (tx) => {
+        const created = await tx.pilotRequest.create({
+          data: {
+            organizationId: user.organizationId!,
+            createdById: user.sub,
+            title: payload.title,
+            description: payload.description,
+            requiredSkills: payload.requiredSkills,
+            budgetHours: payload.budgetHours,
+            status: payload.status as PilotStatus,
+            curationDeadlineAt,
+          },
+          select: pilotSelect,
+        });
+
+        await tx.auditLog.create({
+          data: {
+            entityType: 'PilotRequest',
+            entityId: created.id,
+            action: 'PILOT_CREATED',
+            actorId: user.sub,
+            metadata: {
+              status: created.status,
+              budgetHours: created.budgetHours,
+            },
+          },
+        });
+
+        return created;
+      });
+
+      res.status(201).json({ data: pilot });
+    } catch (err) {
+      next(err);
+    }
+  },
+);

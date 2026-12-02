@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CLIENT
+  TALENT
+  ADMIN
+}
+
+enum PilotStatus {
+  DRAFT
+  CURATING
+  ACTIVE_PILOT
+  COMPLETED
+}
+
+model Organization {
+  id            String         @id @default(uuid()) @db.Uuid
+  name          String
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  users         User[]
+  pilotRequests PilotRequest[]
+
+  @@map("organizations")
+}
+
+model User {
+  id             String         @id @default(uuid()) @db.Uuid
+  email          String         @unique
+  passwordHash   String         @map("password_hash")
+  fullName       String         @map("full_name")
+  role           UserRole
+  organizationId String?        @map("organization_id") @db.Uuid
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization         Organization?  @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  talentProfile        TalentProfile?
+  createdPilotRequests PilotRequest[] @relation("PilotRequestCreator")
+  auditLogs            AuditLog[]
+
+  @@index([organizationId])
+  @@map("users")
+}
+
+model TalentProfile {
+  id          String            @id @default(uuid()) @db.Uuid
+  userId      String            @unique @map("user_id") @db.Uuid
+  skills      String[]          @default([])
+  hourlyRate  Decimal           @map("hourly_rate") @db.Decimal(10, 2)
+  isAvailable Boolean           @default(true) @map("is_available")
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignments PilotAssignment[]
+
+  @@index([isAvailable])
+  @@map("talent_profiles")
+}
+
+model PilotRequest {
+  id                 String            @id @default(uuid()) @db.Uuid
+  organizationId     String            @map("organization_id") @db.Uuid
+  createdById        String            @map("created_by_id") @db.Uuid
+  title              String
+  description        String
+  requiredSkills     String[]          @default([]) @map("required_skills")
+  budgetHours        Int               @map("budget_hours")
+  status             PilotStatus       @default(DRAFT)
+  curationDeadlineAt DateTime?         @map("curation_deadline_at") @db.Timestamptz(6)
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User              @relation("PilotRequestCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  assignments  PilotAssignment[]
+  milestones   Milestone[]
+
+  @@index([organizationId, status])
+  @@index([status, curationDeadlineAt])
+  @@map("pilot_requests")
+}
+
+model PilotAssignment {
+  id              String        @id @default(uuid()) @db.Uuid
+  pilotRequestId  String        @map("pilot_request_id") @db.Uuid
+  talentProfileId String        @map("talent_profile_id") @db.Uuid
+  matchScore      Float         @map("match_score")
+  assignedAt      DateTime      @default(now()) @map("assigned_at") @db.Timestamptz(6)
+
+  pilotRequest  PilotRequest  @relation(fields: [pilotRequestId], references: [id], onDelete: Cascade)
+  talentProfile TalentProfile @relation(fields: [talentProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([pilotRequestId, talentProfileId])
+  @@map("pilot_assignments")
+}
+
+model Milestone {
+  id             String       @id @default(uuid()) @db.Uuid
+  pilotRequestId String       @map("pilot_request_id") @db.Uuid
+  title          String
+  loggedHours    Decimal      @default(0) @map("logged_hours") @db.Decimal(6, 2)
+  isCompleted    Boolean      @default(false) @map("is_completed")
+  dueDate        DateTime?    @map("due_date") @db.Timestamptz(6)
+
+  pilotRequest PilotRequest @relation(fields: [pilotRequestId], references: [id], onDelete: Cascade)
+
+  @@index([pilotRequestId])
+  @@map("milestones")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id") @db.Uuid
+  action     String
+  actorId    String   @map("actor_id") @db.Uuid
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  actor User @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@map("audit_logs")
+}
