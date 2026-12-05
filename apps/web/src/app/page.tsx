@@ -1,8 +1,9 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
-import { apiClient, type AuthUser, type HealthResponse, type PilotRequestItem } from '@/lib/api';
-import { clearSession, loadSession, saveSession } from '@/lib/auth';
+import type { User } from '@supabase/supabase-js';
+import { apiClient, type HealthResponse, type PilotRequestItem } from '@/lib/api';
+import { getCurrentSession, signInWithPassword, signOut } from '@/lib/auth';
 
 export default function HomePage() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
@@ -10,7 +11,7 @@ export default function HomePage() {
 
   const [email, setEmail] = useState('client@acme.dev');
   const [password, setPassword] = useState('PilotPulse123!');
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [pilots, setPilots] = useState<PilotRequestItem[]>([]);
   const [authError, setAuthError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -21,14 +22,15 @@ export default function HomePage() {
       .then(setHealth)
       .catch((err: Error) => setHealthError(err.message));
 
-    const existing = loadSession();
-    if (existing) {
-      setUser(existing.user);
-      apiClient
-        .listPilots(existing.accessToken)
-        .then((res) => setPilots(res.data))
-        .catch(() => clearSession());
-    }
+    getCurrentSession().then((session) => {
+      if (session) {
+        setUser(session.user);
+        apiClient
+          .listPilots(session.access_token)
+          .then((res) => setPilots(res.data))
+          .catch(() => void signOut());
+      }
+    });
   }, []);
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
@@ -37,11 +39,10 @@ export default function HomePage() {
     setLoading(true);
 
     try {
-      const loginRes = await apiClient.login(email, password);
-      saveSession(loginRes.accessToken, loginRes.user);
-      setUser(loginRes.user);
+      const { session, user: signedInUser } = await signInWithPassword(email, password);
+      setUser(signedInUser);
 
-      const pilotsRes = await apiClient.listPilots(loginRes.accessToken);
+      const pilotsRes = await apiClient.listPilots(session.access_token);
       setPilots(pilotsRes.data);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Login failed');
@@ -50,11 +51,15 @@ export default function HomePage() {
     }
   }
 
-  function handleLogout() {
-    clearSession();
+  async function handleLogout() {
+    await signOut();
     setUser(null);
     setPilots([]);
   }
+
+  const displayName =
+    (user?.user_metadata?.full_name as string | undefined) ?? user?.email ?? 'User';
+  const displayRole = (user?.app_metadata?.role as string | undefined) ?? 'AUTHENTICATED';
 
   return (
     <main className="mx-auto max-w-4xl px-6 py-12">
@@ -107,7 +112,7 @@ export default function HomePage() {
       {!user ? (
         <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="mb-4 text-lg font-semibold text-slate-900">
-            Vertical Slice Login (POST /api/auth/login)
+            Supabase Auth Login (signInWithPassword)
           </h2>
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
@@ -154,12 +159,12 @@ export default function HomePage() {
                 Pilot Requests (GET /api/pilots)
               </h2>
               <p className="text-sm text-slate-600">
-                Signed in as <span className="font-medium">{user.fullName}</span> ({user.role})
+                Signed in as <span className="font-medium">{displayName}</span> ({displayRole})
               </p>
             </div>
             <button
               type="button"
-              onClick={handleLogout}
+              onClick={() => void handleLogout()}
               className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
             >
               Sign out

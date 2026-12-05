@@ -1,5 +1,4 @@
 import { PrismaClient, PilotStatus, UserRole } from '@prisma/client';
-import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
@@ -8,8 +7,6 @@ const SEED_PILOT_1_ID = '22222222-2222-4222-8222-222222222221';
 const SEED_PILOT_2_ID = '22222222-2222-4222-8222-222222222222';
 
 async function main(): Promise<void> {
-  const passwordHash = await bcrypt.hash('PilotPulse123!', 10);
-
   const org = await prisma.organization.upsert({
     where: { id: SEED_ORG_ID },
     update: {},
@@ -24,7 +21,6 @@ async function main(): Promise<void> {
     update: {},
     create: {
       email: 'admin@pilotpulse.dev',
-      passwordHash,
       fullName: 'Ada Admin',
       role: UserRole.ADMIN,
     },
@@ -35,7 +31,6 @@ async function main(): Promise<void> {
     update: {},
     create: {
       email: 'client@acme.dev',
-      passwordHash,
       fullName: 'Clara Client',
       role: UserRole.CLIENT,
       organizationId: org.id,
@@ -47,7 +42,6 @@ async function main(): Promise<void> {
     update: {},
     create: {
       email: 'talent1@pilotpulse.dev',
-      passwordHash,
       fullName: 'Devon Fullstack',
       role: UserRole.TALENT,
     },
@@ -69,7 +63,6 @@ async function main(): Promise<void> {
     update: {},
     create: {
       email: 'talent2@pilotpulse.dev',
-      passwordHash,
       fullName: 'Priya Python',
       role: UserRole.TALENT,
     },

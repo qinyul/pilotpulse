@@ -1,8 +1,30 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import { UserRole } from '@prisma/client';
-import { authenticate, requireRole, signAccessToken } from '../src/middleware/auth';
+
+const { getUserMock, findUniqueMock } = vi.hoisted(() => ({
+  getUserMock: vi.fn(),
+  findUniqueMock: vi.fn(),
+}));
+
+vi.mock('@supabase/supabase-js', () => ({
+  createClient: () => ({
+    auth: {
+      getUser: getUserMock,
+    },
+  }),
+}));
+
+vi.mock('../src/lib/prisma', () => ({
+  prisma: {
+    user: {
+      findUnique: findUniqueMock,
+    },
+  },
+}));
+
+import { authenticate, requireRole } from '../src/middleware/auth';
 import { errorHandler } from '../src/middleware/errorHandler';
 
 function buildProtectedApp() {
@@ -14,7 +36,11 @@ function buildProtectedApp() {
   return app;
 }
 
-describe('Auth & RBAC middleware', () => {
+describe('Supabase Auth & RBAC middleware', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it('rejects requests without a Bearer token with 401', async () => {
     const app = buildProtectedApp();
     const res = await request(app).get('/admin-only');
@@ -24,37 +50,49 @@ describe('Auth & RBAC middleware', () => {
   });
 
   it('rejects authenticated users lacking the required role with 403', async () => {
-    const app = buildProtectedApp();
-    const clientToken = signAccessToken({
-      sub: 'user-1',
+    getUserMock.mockResolvedValue({
+      data: { user: { id: 'sb-client-1' } },
+      error: null,
+    });
+    findUniqueMock.mockResolvedValue({
+      id: 'user-1',
       email: 'client@acme.dev',
       role: UserRole.CLIENT,
       organizationId: 'org-1',
     });
 
+    const app = buildProtectedApp();
     const res = await request(app)
       .get('/admin-only')
-      .set('Authorization', `Bearer ${clientToken}`);
+      .set('Authorization', 'Bearer valid-client-token');
 
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('FORBIDDEN');
   });
 
   it('allows authenticated users with the required role', async () => {
-    const app = buildProtectedApp();
-    const adminToken = signAccessToken({
-      sub: 'admin-1',
+    getUserMock.mockResolvedValue({
+      data: { user: { id: 'sb-admin-1' } },
+      error: null,
+    });
+    findUniqueMock.mockResolvedValue({
+      id: 'admin-1',
       email: 'admin@pilotpulse.dev',
       role: UserRole.ADMIN,
       organizationId: null,
     });
 
+    const app = buildProtectedApp();
     const res = await request(app)
       .get('/admin-only')
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', 'Bearer valid-admin-token');
 
     expect(res.status).toBe(200);
     expect(res.body.ok).toBe(true);
-    expect(res.body.user.role).toBe(UserRole.ADMIN);
+    expect(res.body.user).toMatchObject({
+      sub: 'admin-1',
+      supabaseUserId: 'sb-admin-1',
+      role: UserRole.ADMIN,
+    });
   });
 });

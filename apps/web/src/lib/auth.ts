@@ -1,33 +1,22 @@
-import type { AuthUser } from './api';
+import type { Session, User } from '@supabase/supabase-js';
+import { supabase } from './supabase';
 
-const TOKEN_KEY = 'pilotpulse_access_token';
-const USER_KEY = 'pilotpulse_user';
-
-export function saveSession(accessToken: string, user: AuthUser): void {
-  if (typeof window === 'undefined') return;
-  window.localStorage.setItem(TOKEN_KEY, accessToken);
-  window.localStorage.setItem(USER_KEY, JSON.stringify(user));
-}
-
-export function loadSession(): { accessToken: string; user: AuthUser } | null {
-  if (typeof window === 'undefined') return null;
-  const accessToken = window.localStorage.getItem(TOKEN_KEY);
-  const rawUser = window.localStorage.getItem(USER_KEY);
-  if (!accessToken || !rawUser) return null;
-
-  try {
-    return {
-      accessToken,
-      user: JSON.parse(rawUser) as AuthUser,
-    };
-  } catch {
-    clearSession();
-    return null;
+export async function signInWithPassword(
+  email: string,
+  password: string,
+): Promise<{ session: Session; user: User }> {
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error || !data.session || !data.user) {
+    throw new Error(error?.message ?? 'Supabase authentication failed');
   }
+  return { session: data.session, user: data.user };
 }
 
-export function clearSession(): void {
-  if (typeof window === 'undefined') return;
-  window.localStorage.removeItem(TOKEN_KEY);
-  window.localStorage.removeItem(USER_KEY);
+export async function getCurrentSession(): Promise<Session | null> {
+  const { data } = await supabase.auth.getSession();
+  return data.session;
+}
+
+export async function signOut(): Promise<void> {
+  await supabase.auth.signOut();
 }

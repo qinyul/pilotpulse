@@ -8,8 +8,10 @@ const envSchema = z.object({
     .string()
     .min(1)
     .default('postgresql://pilotpulse:pilotpulse_dev_password@localhost:5432/pilotpulse?schema=public'),
-  JWT_SECRET: z.string().min(8).default('change-me-to-a-long-random-secret-in-production'),
-  JWT_EXPIRES_IN: z.string().default('8h'),
+  SUPABASE_URL: z.string().url().default('https://your-project-ref.supabase.co'),
+  SUPABASE_ANON_KEY: z.string().min(1).default('your-supabase-anon-key'),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
+  SUPABASE_JWT_SECRET: z.string().min(1).default('your-supabase-jwt-secret'),
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   MATCHING_SERVICE_URL: z.string().url().default('http://localhost:8000'),

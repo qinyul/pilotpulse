@@ -13,7 +13,7 @@ ALLOWED_HOSTS = [
 ]
 
 INTERNAL_SERVICE_KEY = os.environ.get("INTERNAL_SERVICE_KEY", "change-me-internal-service-key")
-JWT_SECRET = os.environ.get("JWT_SECRET", "change-me-to-a-long-random-secret-in-production")
+SUPABASE_JWT_SECRET = os.environ.get("SUPABASE_JWT_SECRET", "your-supabase-jwt-secret")
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",

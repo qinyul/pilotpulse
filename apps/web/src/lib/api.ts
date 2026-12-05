@@ -7,19 +7,6 @@ export interface HealthResponse {
   timestamp: string;
 }
 
-export interface AuthUser {
-  id: string;
-  email: string;
-  fullName: string;
-  role: 'CLIENT' | 'TALENT' | 'ADMIN';
-  organizationId: string | null;
-}
-
-export interface LoginResponse {
-  accessToken: string;
-  user: AuthUser;
-}
-
 export interface PilotRequestItem {
   id: string;
   organizationId: string;
@@ -54,13 +41,6 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
 export const apiClient = {
   getHealth(): Promise<HealthResponse> {
     return requestJson<HealthResponse>('/health');
-  },
-
-  login(email: string, password: string): Promise<LoginResponse> {
-    return requestJson<LoginResponse>('/api/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
-    });
   },
 
   listPilots(accessToken: string): Promise<{ data: PilotRequestItem[] }> {

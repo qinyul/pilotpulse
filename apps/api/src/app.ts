@@ -5,7 +5,6 @@ import pinoHttp from 'pino-http';
 import { env } from './config/env';
 import { logger } from './lib/logger';
 import { healthRouter } from './routes/health';
-import { authRouter } from './routes/auth';
 import { pilotsRouter } from './routes/pilots';
 import { errorHandler } from './middleware/errorHandler';
 
@@ -28,7 +27,6 @@ export function createApp() {
   );
 
   app.use('/health', healthRouter);
-  app.use('/api/auth', authRouter);
   app.use('/api/pilots', pilotsRouter);
 
   app.use((_req, res) => {

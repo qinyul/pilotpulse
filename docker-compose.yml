@@ -30,8 +30,10 @@ services:
       NODE_ENV: ${NODE_ENV:-development}
       PORT: 4000
       DATABASE_URL: postgresql://${POSTGRES_USER:-pilotpulse}:${POSTGRES_PASSWORD:-pilotpulse_dev_password}@postgres:5432/${POSTGRES_DB:-pilotpulse}?schema=public
-      JWT_SECRET: ${JWT_SECRET:-change-me-to-a-long-random-secret-in-production}
-      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      SUPABASE_URL: ${SUPABASE_URL:-https://your-project-ref.supabase.co}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-your-supabase-anon-key}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-your-supabase-service-role-key}
+      SUPABASE_JWT_SECRET: ${SUPABASE_JWT_SECRET:-your-supabase-jwt-secret}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       MATCHING_SERVICE_URL: http://matching:8000
@@ -62,7 +64,7 @@ services:
       DJANGO_DEBUG: ${DJANGO_DEBUG:-false}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,matching}
       INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-change-me-internal-service-key}
-      JWT_SECRET: ${JWT_SECRET:-change-me-to-a-long-random-secret-in-production}
+      SUPABASE_JWT_SECRET: ${SUPABASE_JWT_SECRET:-your-supabase-jwt-secret}
     ports:
       - "8000:8000"
     healthcheck:
@@ -78,6 +80,8 @@ services:
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-https://your-project-ref.supabase.co}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-your-supabase-anon-key}
     container_name: pilotpulse-web
     restart: unless-stopped
     depends_on:
@@ -85,6 +89,8 @@ services:
         condition: service_healthy
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
+      NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-https://your-project-ref.supabase.co}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-your-supabase-anon-key}
     ports:
       - "3000:3000"
 
