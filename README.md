@@ -43,6 +43,20 @@ PilotPulse enforces role-based access control and multi-tenant isolation across 
 4. **Anti-Escalation Trigger (`private.prevent_user_privilege_escalation()`):**
    - Runs as `SECURITY INVOKER` on `public.users` to prevent non-admin callers from mutating their own `role`, `organization_id`, or `supabase_user_id`, raising `SQLSTATE 42501` which `apps/api` maps cleanly to HTTP `403`.
 
+## Next.js `@supabase/ssr` Auth & Role-Protected Middleware (`apps/web`)
+
+`apps/web` uses `@supabase/ssr` for cookie-backed authentication across Server Components, Route Handlers, and Edge Middleware:
+
+- **Required Environment Variables:** `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+- **Client Split (`apps/web/src/lib/supabase/`):**
+  - `client.ts` (`createBrowserClient`) for Client Components.
+  - `server.ts` (`createServerClient` with `next/headers` cookies) for Server Components and Route Handlers.
+  - `middleware.ts` (`updateSession`) for refreshing auth cookies on every request and validating sessions strictly via `supabase.auth.getUser()`.
+- **Auth Callback (`GET /auth/callback`):** Exchanges PKCE `code` (`exchangeCodeForSession`) or verifies email `token_hash` + `type` (`verifyOtp`), sanitizes `next`/`returnTo` against open redirects, routes recovery links to `/reset-password`, and falls back to `/login?error=auth_callback_failed`.
+- **Auth UI & Role Portals:**
+  - Public auth routes: `/login`, `/register`, `/forgot-password`, `/reset-password`.
+  - Role-protected dashboards: `/dashboard/client` (`CLIENT`), `/dashboard/talent` (`TALENT`), and `/dashboard/admin` (`ADMIN`). Unauthenticated visitors are redirected to `/login?returnTo=...`, and authenticated users visiting another role's portal are redirected to their own role dashboard.
+
 ## Quick Start (Docker)
 
 ```bash

@@ -36,3 +36,4 @@ htmlcov/
 .idea/
 plan.md
 SKILL.md
+apps/web/tsconfig.tsbuildinfo
