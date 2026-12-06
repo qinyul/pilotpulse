@@ -130,3 +130,11 @@ model AuditLog {
   @@index([actorId])
   @@map("audit_logs")
 }
+
+model RolePermission {
+  role       UserRole
+  permission String
+
+  @@id([role, permission])
+  @@map("role_permissions")
+}

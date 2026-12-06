@@ -20,8 +20,28 @@ pilotpulse/
 
 1. **Single Database, Single Migration Owner:** `apps/api` (Prisma ORM) owns all PostgreSQL schema migrations (`apps/api/prisma/migrations`). `services/matching` (Django) reads the same tables using `managed = False` models to eliminate migration conflicts.
 2. **Auth & RBAC:** `apps/api` issues JWT access tokens (`bcryptjs` password hashing) and enforces role checks (`CLIENT`, `TALENT`, `ADMIN`) plus organization scoping on pilot queries to prevent IDOR.
-3. **Internal Service Security:** `services/matching` protects `/internal/pilots/*` endpoints with `X-Service-Key` or Bearer JWT verification.
+3. **Internal Service Security:** `services/matching` protects `/internal/pilots/*` endpoints with `X-Service-Key` or Supabase Bearer JWT verification (`audience="authenticated"`).
 4. **Structured Logging & Safe Projections:** `apps/api` uses Pino with sensitive field redaction (`password`, `authorization`, `token`) and explicit Prisma `select` projections so `passwordHash` is never returned.
+
+## Security & Defense-in-Depth RBAC Architecture
+
+PilotPulse enforces role-based access control and multi-tenant isolation across **two independent layers** so the API remains portable and secure even if the database is migrated away from Supabase or RLS is bypassed:
+
+1. **Layer 1 — Application Layer (Primary Guard in `apps/api`):**
+   - `authenticate` verifies Supabase JWTs via `supabase.auth.getUser(token)` and hydrates `req.user` (`sub`, `supabaseUserId`, `role`, `organizationId`) from `public.users`.
+   - `requirePermission(permission)` dynamically resolves caller permissions from `public.role_permissions` (with short-lived TTL caching and global `system.admin_all` override) and returns explicit `403 FORBIDDEN` responses.
+   - Route handlers apply explicit tenant (`organizationId`) and role/status scoping (e.g., `CLIENT` scoped strictly to their own `organizationId`; `TALENT` restricted to `CURATING`/`ACTIVE_PILOT` reads and blocked from creating pilots).
+
+2. **Layer 2 — Database Layer (PostgreSQL RLS Backstop):**
+   - User-initiated Prisma queries run inside `withUserRls(supabaseUserId, fn)` (`apps/api/src/lib/prisma.ts`), which executes `SELECT set_config('request.jwt.claims', '{"sub":"...","role":"authenticated"}', true)` and `SET LOCAL ROLE authenticated` inside a single `prisma.$transaction`. Because both settings are transaction-local, caller identity never leaks across pooled connections.
+   - `authenticated` holds table-level `SELECT, INSERT, UPDATE, DELETE` grants on domain tables and `SELECT`-only on `public.role_permissions`, ensuring `SET LOCAL ROLE authenticated` reaches RLS policies instead of failing at table ACLs.
+   - `errorHandler` maps PostgreSQL `SQLSTATE 42501` (RLS policy violation or anti-escalation trigger) to HTTP `403 Forbidden` and Prisma `P2025` (missing or RLS-hidden record) to HTTP `404 Not Found`.
+
+3. **Dynamic Permissions Matrix (`public.role_permissions`):**
+   - Permissions for `ADMIN`, `CLIENT`, and `TALENT` are stored in one normalized table (`public.role_permissions`) and consumed by both `requirePermission(...)` in Express and `private.has_permission(text)` in PostgreSQL RLS policies.
+
+4. **Anti-Escalation Trigger (`private.prevent_user_privilege_escalation()`):**
+   - Runs as `SECURITY INVOKER` on `public.users` to prevent non-admin callers from mutating their own `role`, `organization_id`, or `supabase_user_id`, raising `SQLSTATE 42501` which `apps/api` maps cleanly to HTTP `403`.
 
 ## Quick Start (Docker)
 

@@ -1,8 +1,8 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { PilotStatus, UserRole } from '@prisma/client';
 import { z } from 'zod';
-import { prisma } from '../lib/prisma';
-import { authenticate, requireRole } from '../middleware/auth';
+import { withUserRls } from '../lib/prisma';
+import { authenticate, requirePermission } from '../middleware/auth';
 import { AppError } from '../middleware/errorHandler';
 
 export const pilotsRouter = Router();
@@ -45,40 +45,53 @@ const pilotSelect = {
 
 pilotsRouter.use(authenticate);
 
-pilotsRouter.get('/', async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const user = req.user!;
-
-    // Enforce organization scoping for CLIENT users to prevent IDOR
-    const where =
-      user.role === UserRole.CLIENT
-        ? { organizationId: user.organizationId ?? '__none__' }
-        : user.role === UserRole.TALENT
-          ? {
-              status: {
-                in: [PilotStatus.CURATING, PilotStatus.ACTIVE_PILOT],
-              },
-            }
-          : {};
-
-    const pilots = await prisma.pilotRequest.findMany({
-      where,
-      select: pilotSelect,
-      orderBy: { createdAt: 'desc' },
-    });
-
-    res.status(200).json({ data: pilots });
-  } catch (err) {
-    next(err);
-  }
-});
-
-pilotsRouter.post(
+pilotsRouter.get(
   '/',
-  requireRole(UserRole.CLIENT, UserRole.ADMIN),
+  requirePermission('pilots.read'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const user = req.user!;
+
+      // Layer 1 (Application Guard): explicit tenant & role scoping independent of DB RLS
+      const where =
+        user.role === UserRole.CLIENT
+          ? { organizationId: user.organizationId ?? '__none__' }
+          : user.role === UserRole.TALENT
+            ? {
+                status: {
+                  in: [PilotStatus.CURATING, PilotStatus.ACTIVE_PILOT],
+                },
+              }
+            : {};
+
+      // Layer 2 (Database Backstop): execute under transaction-scoped Supabase RLS context
+      const pilots = await withUserRls(user.supabaseUserId, (tx) =>
+        tx.pilotRequest.findMany({
+          where,
+          select: pilotSelect,
+          orderBy: { createdAt: 'desc' },
+        }),
+      );
+
+      res.status(200).json({ data: pilots });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+pilotsRouter.post(
+  '/',
+  requirePermission('pilots.create'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const user = req.user!;
+
+      // Explicit ownership/role guard in addition to dynamic permission check
+      if (user.role === UserRole.TALENT) {
+        throw new AppError(403, 'FORBIDDEN', 'Talent users cannot create pilot requests');
+      }
+
       if (!user.organizationId) {
         throw new AppError(400, 'MISSING_ORGANIZATION', 'User must belong to an organization');
       }
@@ -87,7 +100,8 @@ pilotsRouter.post(
       const curationDeadlineAt =
         payload.status === 'CURATING' ? new Date(Date.now() + 48 * 60 * 60 * 1000) : null;
 
-      const pilot = await prisma.$transaction(async (tx) => {
+      // Layer 2 (Database Backstop): execute under transaction-scoped Supabase RLS context
+      const pilot = await withUserRls(user.supabaseUserId, async (tx) => {
         const created = await tx.pilotRequest.create({
           data: {
             organizationId: user.organizationId!,

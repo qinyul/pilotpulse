@@ -2,8 +2,9 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { apiClient, type HealthResponse, type PilotRequestItem } from '@/lib/api';
+import { apiClient } from '@/lib/api';
 import { getCurrentSession, signInWithPassword, signOut } from '@/lib/auth';
+import type { HealthResponse, PilotRequestItem } from '@/types/api';
 
 export default function HomePage() {
   const [health, setHealth] = useState<HealthResponse | null>(null);

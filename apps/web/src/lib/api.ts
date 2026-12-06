@@ -1,23 +1,6 @@
+import type { HealthResponse, PilotRequestItem } from '@/types/api';
+
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-
-export interface HealthResponse {
-  status: string;
-  service: string;
-  database: string;
-  timestamp: string;
-}
-
-export interface PilotRequestItem {
-  id: string;
-  organizationId: string;
-  title: string;
-  description: string;
-  requiredSkills: string[];
-  budgetHours: number;
-  status: 'DRAFT' | 'CURATING' | 'ACTIVE_PILOT' | 'COMPLETED';
-  curationDeadlineAt: string | null;
-  createdAt: string;
-}
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
