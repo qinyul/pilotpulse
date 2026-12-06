@@ -1,12 +1,13 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import { evaluateRouteGuard, isValidUserRole } from '@/lib/routing';
-import type { CookieToSet, UserRole } from '@/types/auth';
-
-const supabaseUrl =
-  process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'https://your-project-ref.supabase.co';
-const supabaseAnonKey =
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? 'your-supabase-anon-key';
+import {
+  evaluateRouteGuard,
+  isAuthPage,
+  isProtectedDashboardPath,
+  isValidUserRole,
+} from '@/lib/routing';
+import { getSupabaseConfig } from '@/lib/supabase/config';
+import type { UserRole } from '@/types/auth';
 
 function redirectWithCookies(request: NextRequest, response: NextResponse, destination: string) {
   const redirectResponse = NextResponse.redirect(new URL(destination, request.url));
@@ -17,14 +18,15 @@ function redirectWithCookies(request: NextRequest, response: NextResponse, desti
 }
 
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
+  const { url, anonKey } = getSupabaseConfig();
   let response = NextResponse.next({ request });
 
-  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+  const supabase = createServerClient(url, anonKey, {
     cookies: {
       getAll() {
         return request.cookies.getAll();
       },
-      setAll(cookiesToSet: CookieToSet[]) {
+      setAll(cookiesToSet) {
         cookiesToSet.forEach(({ name, value }) => {
           request.cookies.set(name, value);
         });
@@ -41,8 +43,11 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     data: { user },
   } = await supabase.auth.getUser();
 
+  const pathname = request.nextUrl.pathname;
+  const needsRoleLookup = isProtectedDashboardPath(pathname) || isAuthPage(pathname);
+
   let role: UserRole | null = null;
-  if (user) {
+  if (user && needsRoleLookup) {
     const { data: profile } = await supabase
       .from('users')
       .select('role')
@@ -55,7 +60,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   }
 
   const decision = evaluateRouteGuard({
-    pathname: request.nextUrl.pathname,
+    pathname,
     search: request.nextUrl.search,
     isAuthenticated: Boolean(user),
     role,

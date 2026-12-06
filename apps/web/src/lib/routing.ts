@@ -34,6 +34,10 @@ export function isProtectedDashboardPath(pathname: string): boolean {
   return pathname === '/dashboard' || pathname.startsWith('/dashboard/');
 }
 
+export function isAuthPage(pathname: string): boolean {
+  return AUTH_PAGES.has(pathname);
+}
+
 function getRequiredRoleForPath(pathname: string): UserRole | null {
   if (pathname === '/dashboard/client' || pathname.startsWith('/dashboard/client/')) {
     return 'CLIENT';

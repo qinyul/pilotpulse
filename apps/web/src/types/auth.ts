@@ -1,12 +1,4 @@
-import type { CookieOptions } from '@supabase/ssr';
-
 export type UserRole = 'CLIENT' | 'TALENT' | 'ADMIN';
-
-export interface CookieToSet {
-  name: string;
-  value: string;
-  options: CookieOptions;
-}
 
 export type RegistrableRole = 'CLIENT' | 'TALENT';
 

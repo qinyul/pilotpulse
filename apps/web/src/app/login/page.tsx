@@ -21,10 +21,13 @@ function LoginForm() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(
-    queryErrorCode ? (QUERY_ERROR_MESSAGES[queryErrorCode] ?? 'Authentication failed.') : null,
-  );
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const queryErrorMessage = queryErrorCode
+    ? (QUERY_ERROR_MESSAGES[queryErrorCode] ?? 'Authentication failed.')
+    : null;
+  const displayError = error ?? queryErrorMessage;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -92,12 +95,12 @@ function LoginForm() {
             />
           </div>
 
-          {error && (
+          {displayError && (
             <div
               role="alert"
               className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"
             >
-              {error}
+              {displayError}
             </div>
           )}
 
