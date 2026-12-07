@@ -1,0 +1,64 @@
+// AUTO-GENERATED from packages/shared/constants.yaml — do not edit manually.
+const SHARED_CONSTANTS = {
+  "roles": {
+    "ADMIN": "ADMIN",
+    "CLIENT": "CLIENT",
+    "TALENT": "TALENT"
+  },
+  "registrable_roles": [
+    "CLIENT",
+    "TALENT"
+  ],
+  "frontend_routes": {
+    "public": {
+      "home": "/",
+      "login": "/login",
+      "register": "/register",
+      "forgot_password": "/forgot-password",
+      "reset_password": "/reset-password",
+      "auth_callback": "/auth/callback"
+    },
+    "protected": {
+      "dashboard_root": "/dashboard",
+      "client_dashboard": "/dashboard/client",
+      "talent_dashboard": "/dashboard/talent",
+      "admin_dashboard": "/dashboard/admin"
+    },
+    "role_dashboard_map": {
+      "CLIENT": "/dashboard/client",
+      "TALENT": "/dashboard/talent",
+      "ADMIN": "/dashboard/admin"
+    }
+  },
+  "api_endpoints": {
+    "health": "/health",
+    "pilots": {
+      "base": "/api/pilots",
+      "by_id": "/api/pilots/:id",
+      "assignments": "/api/pilots/:id/assignments",
+      "milestones": "/api/pilots/:id/milestones"
+    },
+    "users": {
+      "me": "/api/users/me"
+    },
+    "matching": {
+      "rank": "/api/matching/rank"
+    }
+  }
+};
+function buildApiPath(template, params) {
+  return template.replace(/:([a-zA-Z0-9_]+)/g, (_m, key) => {
+    const value = params[key];
+    if (value === undefined || value === null) {
+      throw new Error(`Missing required path parameter "${key}" for template "${template}"`);
+    }
+    return encodeURIComponent(String(value));
+  });
+}
+module.exports = {
+  ROLES: SHARED_CONSTANTS.roles,
+  REGISTRABLE_ROLES: SHARED_CONSTANTS.registrable_roles,
+  FRONTEND_ROUTES: SHARED_CONSTANTS.frontend_routes,
+  API_ENDPOINTS: SHARED_CONSTANTS.api_endpoints,
+  buildApiPath,
+};

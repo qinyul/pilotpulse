@@ -1,5 +1,6 @@
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
+import { FRONTEND_ROUTES } from '@pilotpulse/shared';
 import { getRoleDashboardPath, isValidUserRole, sanitizeReturnTo } from '@/lib/routing';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
@@ -27,15 +28,17 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
 
   if (!authSucceeded) {
-    return NextResponse.redirect(new URL('/login?error=auth_callback_failed', origin));
+    return NextResponse.redirect(
+      new URL(`${FRONTEND_ROUTES.public.login}?error=auth_callback_failed`, origin),
+    );
   }
 
   if (typeParam === 'recovery') {
-    return NextResponse.redirect(new URL('/reset-password', origin));
+    return NextResponse.redirect(new URL(FRONTEND_ROUTES.public.reset_password, origin));
   }
 
   if (nextParam) {
-    const safeNext = sanitizeReturnTo(nextParam, '/dashboard');
+    const safeNext = sanitizeReturnTo(nextParam, FRONTEND_ROUTES.protected.dashboard_root);
     return NextResponse.redirect(new URL(safeNext, origin));
   }
 
@@ -55,5 +58,5 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     }
   }
 
-  return NextResponse.redirect(new URL('/dashboard', origin));
+  return NextResponse.redirect(new URL(FRONTEND_ROUTES.protected.dashboard_root, origin));
 }

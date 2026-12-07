@@ -7,6 +7,20 @@ on:
     branches: [main]
 
 jobs:
+  shared:
+    name: Shared Constants Check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/shared
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run check
+
   api:
     name: API (Node.js / TypeScript)
     runs-on: ubuntu-latest

@@ -3,14 +3,20 @@
 import { FormEvent, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { FRONTEND_ROUTES, REGISTRABLE_ROLES, ROLES } from '@pilotpulse/shared';
 import { signUpWithPassword } from '@/lib/auth';
 import type { RegistrableRole } from '@/types/auth';
+
+const ROLE_LABELS: Record<RegistrableRole, string> = {
+  CLIENT: 'Client (Request & manage pilots)',
+  TALENT: 'Talent (Join curated pilots)',
+};
 
 export default function RegisterPage() {
   const router = useRouter();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<RegistrableRole>('CLIENT');
+  const [role, setRole] = useState<RegistrableRole>(ROLES.CLIENT as RegistrableRole);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -39,11 +45,11 @@ export default function RegisterPage() {
         email: email.trim(),
         password,
         role,
-        emailRedirectTo: `${origin}/auth/callback`,
+        emailRedirectTo: `${origin}${FRONTEND_ROUTES.public.auth_callback}`,
       });
 
       if (session) {
-        router.push('/dashboard');
+        router.push(FRONTEND_ROUTES.protected.dashboard_root);
         router.refresh();
       } else {
         setConfirmationSent(true);
@@ -75,7 +81,7 @@ export default function RegisterPage() {
               address and activate your account.
             </div>
             <Link
-              href="/login"
+              href={FRONTEND_ROUTES.public.login}
               className="block w-full rounded-md bg-slate-900 px-4 py-2 text-center text-sm font-medium text-white hover:bg-slate-800"
             >
               Back to Sign in
@@ -123,8 +129,11 @@ export default function RegisterPage() {
                 onChange={(e) => setRole(e.target.value as RegistrableRole)}
                 className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
               >
-                <option value="CLIENT">Client (Request &amp; manage pilots)</option>
-                <option value="TALENT">Talent (Join curated pilots)</option>
+                {REGISTRABLE_ROLES.map((item) => (
+                  <option key={item} value={item}>
+                    {ROLE_LABELS[item]}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -184,7 +193,7 @@ export default function RegisterPage() {
 
         <p className="mt-6 text-center text-sm text-slate-600">
           Already have an account?{' '}
-          <Link href="/login" className="font-medium text-slate-900 hover:underline">
+          <Link href={FRONTEND_ROUTES.public.login} className="font-medium text-slate-900 hover:underline">
             Sign in
           </Link>
         </p>

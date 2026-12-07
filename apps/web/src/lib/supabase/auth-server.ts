@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { FRONTEND_ROUTES } from '@pilotpulse/shared';
 import { getRoleDashboardPath, isValidUserRole } from '@/lib/routing';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import type { UserProfileSummary, UserRole } from '@/types/auth';
@@ -18,7 +19,7 @@ export async function requireDashboardUser(
 
   const expectedPath = getRoleDashboardPath(expectedRole);
   if (!user) {
-    redirect(`/login?returnTo=${encodeURIComponent(expectedPath)}`);
+    redirect(`${FRONTEND_ROUTES.public.login}?returnTo=${encodeURIComponent(expectedPath)}`);
   }
 
   const { data: profile } = await supabase
@@ -28,7 +29,7 @@ export async function requireDashboardUser(
     .maybeSingle();
 
   if (!profile || !isValidUserRole(profile.role)) {
-    redirect('/login?error=profile_not_provisioned');
+    redirect(`${FRONTEND_ROUTES.public.login}?error=profile_not_provisioned`);
   }
 
   if (profile.role !== expectedRole) {

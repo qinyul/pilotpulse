@@ -9,11 +9,27 @@ pilotpulse/
 ├── apps/
 │   ├── web/                  # Next.js (App Router) + TypeScript + Tailwind CSS (:3000)
 │   └── api/                  # Node.js + Express + TypeScript + Prisma (:4000)
+├── packages/
+│   └── shared/               # Shared YAML constants (constants.yaml) + typed TS loader
 ├── services/
 │   └── matching/             # Python 3.12 + Django 5 + DRF (:8000)
 ├── docker-compose.yml        # Postgres 16 + api + matching + web
 ├── .env.example              # Shared environment template
 └── .github/workflows/ci.yml  # Lint, typecheck, and unit tests
+```
+
+### Shared Constants (`packages/shared/constants.yaml`)
+
+`packages/shared/constants.yaml` is the cross-service single source of truth for:
+- **Roles:** `ROLES` (`ADMIN`, `CLIENT`, `TALENT`) and `REGISTRABLE_ROLES` (`CLIENT`, `TALENT`)
+- **Frontend Routes:** `FRONTEND_ROUTES` (public auth routes, protected dashboard routes, and `role_dashboard_map`)
+- **Backend API Endpoints:** `API_ENDPOINTS` (`/health`, `/api/pilots`, `/api/pilots/:id`, `/api/users/me`, `/api/matching/rank`)
+
+TypeScript apps (`apps/web`, `apps/api`) consume `@pilotpulse/shared` (generated from `constants.yaml` via `cd packages/shared && npm run generate`), while Python/Go services can read `packages/shared/constants.yaml` directly via `yaml.safe_load`. Base URLs, origins, and secrets remain in environment variables centralized once per app (`src/lib/config.ts`, `src/lib/supabase/config.ts`, `src/config/env.ts`).
+
+To enable the `pre-push` hook that blocks pushes when `constants.yaml` is out of sync with `generated/`:
+```bash
+git config core.hooksPath .githooks
 ```
 
 ### Key Architectural Decisions

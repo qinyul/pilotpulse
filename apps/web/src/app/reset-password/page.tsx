@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { FRONTEND_ROUTES } from '@pilotpulse/shared';
 import { updatePassword } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/client';
 
@@ -49,7 +50,7 @@ export default function ResetPasswordPage() {
     try {
       await updatePassword(password);
       setSuccess(true);
-      router.push('/dashboard');
+      router.push(FRONTEND_ROUTES.protected.dashboard_root);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update password');
@@ -79,7 +80,7 @@ export default function ResetPasswordPage() {
               Your password reset link is missing or has expired. Please request a new reset link.
             </div>
             <Link
-              href="/forgot-password"
+              href={FRONTEND_ROUTES.public.forgot_password}
               className="block w-full rounded-md bg-slate-900 px-4 py-2 text-center text-sm font-medium text-white hover:bg-slate-800"
             >
               Request new reset link

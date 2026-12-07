@@ -3,6 +3,7 @@
 import { FormEvent, Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { FRONTEND_ROUTES } from '@pilotpulse/shared';
 import { signInWithPassword } from '@/lib/auth';
 import { sanitizeReturnTo } from '@/lib/routing';
 
@@ -36,7 +37,9 @@ function LoginForm() {
 
     try {
       await signInWithPassword(email, password);
-      const destination = returnToParam ? sanitizeReturnTo(returnToParam, '/dashboard') : '/dashboard';
+      const destination = returnToParam
+        ? sanitizeReturnTo(returnToParam, FRONTEND_ROUTES.protected.dashboard_root)
+        : FRONTEND_ROUTES.protected.dashboard_root;
       router.push(destination);
       router.refresh();
     } catch (err) {
@@ -78,7 +81,7 @@ function LoginForm() {
                 Password
               </label>
               <Link
-                href="/forgot-password"
+                href={FRONTEND_ROUTES.public.forgot_password}
                 className="text-xs font-medium text-slate-600 hover:text-slate-900"
               >
                 Forgot password?
@@ -115,7 +118,7 @@ function LoginForm() {
 
         <p className="mt-6 text-center text-sm text-slate-600">
           Don&apos;t have an account?{' '}
-          <Link href="/register" className="font-medium text-slate-900 hover:underline">
+          <Link href={FRONTEND_ROUTES.public.register} className="font-medium text-slate-900 hover:underline">
             Create one
           </Link>
         </p>

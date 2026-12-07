@@ -1,8 +1,9 @@
+import { ROLES } from '@pilotpulse/shared';
 import { DashboardShell } from '@/components/DashboardShell';
 import { requireDashboardUser } from '@/lib/supabase/auth-server';
 
 export default async function AdminDashboardPage() {
-  const user = await requireDashboardUser('ADMIN');
+  const user = await requireDashboardUser(ROLES.ADMIN);
 
   return (
     <DashboardShell

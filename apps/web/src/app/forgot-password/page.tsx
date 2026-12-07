@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from 'react';
 import Link from 'next/link';
+import { FRONTEND_ROUTES } from '@pilotpulse/shared';
 import { requestPasswordReset } from '@/lib/auth';
 
 export default function ForgotPasswordPage() {
@@ -17,7 +18,10 @@ export default function ForgotPasswordPage() {
 
     try {
       const origin = window.location.origin;
-      await requestPasswordReset(email.trim(), `${origin}/auth/callback?next=/reset-password`);
+      await requestPasswordReset(
+        email.trim(),
+        `${origin}${FRONTEND_ROUTES.public.auth_callback}?next=${FRONTEND_ROUTES.public.reset_password}`,
+      );
       setSubmitted(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to send reset link');
@@ -45,7 +49,7 @@ export default function ForgotPasswordPage() {
               If an account exists for that email address, a password reset link has been sent.
             </div>
             <Link
-              href="/login"
+              href={FRONTEND_ROUTES.public.login}
               className="block w-full rounded-md bg-slate-900 px-4 py-2 text-center text-sm font-medium text-white hover:bg-slate-800"
             >
               Return to Sign in
@@ -89,7 +93,7 @@ export default function ForgotPasswordPage() {
 
         <p className="mt-6 text-center text-sm text-slate-600">
           Remembered your password?{' '}
-          <Link href="/login" className="font-medium text-slate-900 hover:underline">
+          <Link href={FRONTEND_ROUTES.public.login} className="font-medium text-slate-900 hover:underline">
             Sign in
           </Link>
         </p>

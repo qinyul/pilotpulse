@@ -1,8 +1,9 @@
+import { ROLES } from '@pilotpulse/shared';
 import { DashboardShell } from '@/components/DashboardShell';
 import { requireDashboardUser } from '@/lib/supabase/auth-server';
 
 export default async function ClientDashboardPage() {
-  const user = await requireDashboardUser('CLIENT');
+  const user = await requireDashboardUser(ROLES.CLIENT);
 
   return (
     <DashboardShell

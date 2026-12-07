@@ -1,5 +1,28 @@
 import { describe, expect, it } from 'vitest';
+import { API_ENDPOINTS, FRONTEND_ROUTES, ROLES, buildApiPath } from '@pilotpulse/shared';
 import { evaluateRouteGuard, sanitizeReturnTo } from '@/lib/routing';
+
+describe('shared YAML constants & buildApiPath', () => {
+  it('loads roles, frontend routes, and API endpoints from packages/shared/constants.yaml', () => {
+    expect(ROLES).toEqual({ ADMIN: 'ADMIN', CLIENT: 'CLIENT', TALENT: 'TALENT' });
+    expect(FRONTEND_ROUTES.public.login).toBe('/login');
+    expect(FRONTEND_ROUTES.protected.client_dashboard).toBe('/dashboard/client');
+    expect(API_ENDPOINTS.health).toBe('/health');
+    expect(API_ENDPOINTS.pilots.base).toBe('/api/pilots');
+  });
+
+  it('interpolates and encodes path parameters in buildApiPath', () => {
+    expect(buildApiPath(API_ENDPOINTS.pilots.by_id, { id: 'pilot-123' })).toBe(
+      '/api/pilots/pilot-123',
+    );
+    expect(buildApiPath(API_ENDPOINTS.pilots.milestones, { id: 'a/b' })).toBe(
+      '/api/pilots/a%2Fb/milestones',
+    );
+    expect(() => buildApiPath(API_ENDPOINTS.pilots.by_id, {})).toThrow(
+      /Missing required path parameter/,
+    );
+  });
+});
 
 describe('sanitizeReturnTo (open-redirect protection)', () => {
   it('allows relative internal paths with query strings', () => {

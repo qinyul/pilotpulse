@@ -1,19 +1,21 @@
-import type { RouteGuardDecision, RouteGuardInput, UserRole } from '@/types/auth';
+import { FRONTEND_ROUTES, ROLES, type UserRole } from '@pilotpulse/shared';
+import type { RouteGuardDecision, RouteGuardInput } from '@/types/auth';
 
-const ROLE_DASHBOARD_MAP: Record<UserRole, string> = {
-  CLIENT: '/dashboard/client',
-  TALENT: '/dashboard/talent',
-  ADMIN: '/dashboard/admin',
-};
+const ROLE_DASHBOARD_MAP: Readonly<Record<UserRole, string>> = FRONTEND_ROUTES.role_dashboard_map;
 
-const AUTH_PAGES = new Set(['/login', '/register']);
+const AUTH_PAGES = new Set<string>([
+  FRONTEND_ROUTES.public.login,
+  FRONTEND_ROUTES.public.register,
+]);
+
+const VALID_ROLES = new Set<string>(Object.values(ROLES));
 
 export function getRoleDashboardPath(role: UserRole): string {
   return ROLE_DASHBOARD_MAP[role];
 }
 
 export function isValidUserRole(value: unknown): value is UserRole {
-  return value === 'CLIENT' || value === 'TALENT' || value === 'ADMIN';
+  return typeof value === 'string' && VALID_ROLES.has(value);
 }
 
 /**
@@ -21,7 +23,10 @@ export function isValidUserRole(value: unknown): value is UserRole {
  * Allows only relative paths starting with a single `/` and rejects `//`,
  * protocol-relative URLs, backslashes, or external origins.
  */
-export function sanitizeReturnTo(raw: string | null | undefined, fallback = '/dashboard'): string {
+export function sanitizeReturnTo(
+  raw: string | null | undefined,
+  fallback: string = FRONTEND_ROUTES.protected.dashboard_root,
+): string {
   if (!raw) return fallback;
   const trimmed = raw.trim();
   if (!trimmed.startsWith('/')) return fallback;
@@ -31,7 +36,8 @@ export function sanitizeReturnTo(raw: string | null | undefined, fallback = '/da
 }
 
 export function isProtectedDashboardPath(pathname: string): boolean {
-  return pathname === '/dashboard' || pathname.startsWith('/dashboard/');
+  const root = FRONTEND_ROUTES.protected.dashboard_root;
+  return pathname === root || pathname.startsWith(`${root}/`);
 }
 
 export function isAuthPage(pathname: string): boolean {
@@ -39,14 +45,15 @@ export function isAuthPage(pathname: string): boolean {
 }
 
 function getRequiredRoleForPath(pathname: string): UserRole | null {
-  if (pathname === '/dashboard/client' || pathname.startsWith('/dashboard/client/')) {
-    return 'CLIENT';
+  const { client_dashboard, talent_dashboard, admin_dashboard } = FRONTEND_ROUTES.protected;
+  if (pathname === client_dashboard || pathname.startsWith(`${client_dashboard}/`)) {
+    return ROLES.CLIENT;
   }
-  if (pathname === '/dashboard/talent' || pathname.startsWith('/dashboard/talent/')) {
-    return 'TALENT';
+  if (pathname === talent_dashboard || pathname.startsWith(`${talent_dashboard}/`)) {
+    return ROLES.TALENT;
   }
-  if (pathname === '/dashboard/admin' || pathname.startsWith('/dashboard/admin/')) {
-    return 'ADMIN';
+  if (pathname === admin_dashboard || pathname.startsWith(`${admin_dashboard}/`)) {
+    return ROLES.ADMIN;
   }
   return null;
 }
@@ -56,24 +63,26 @@ function getRequiredRoleForPath(pathname: string): UserRole | null {
  */
 export function evaluateRouteGuard(input: RouteGuardInput): RouteGuardDecision {
   const { pathname, search = '', isAuthenticated, role, returnToParam } = input;
+  const loginPath = FRONTEND_ROUTES.public.login;
+  const dashboardRoot = FRONTEND_ROUTES.protected.dashboard_root;
 
   if (isProtectedDashboardPath(pathname)) {
     if (!isAuthenticated) {
       const target = encodeURIComponent(`${pathname}${search}`);
       return {
         action: 'redirect',
-        destination: `/login?returnTo=${target}`,
+        destination: `${loginPath}?returnTo=${target}`,
       };
     }
 
     if (!role) {
       return {
         action: 'redirect',
-        destination: '/login?error=profile_not_provisioned',
+        destination: `${loginPath}?error=profile_not_provisioned`,
       };
     }
 
-    if (pathname === '/dashboard') {
+    if (pathname === dashboardRoot) {
       return {
         action: 'redirect',
         destination: getRoleDashboardPath(role),
@@ -96,7 +105,9 @@ export function evaluateRouteGuard(input: RouteGuardInput): RouteGuardDecision {
       return { action: 'allow' };
     }
     const defaultTarget = getRoleDashboardPath(role);
-    const destination = returnToParam ? sanitizeReturnTo(returnToParam, defaultTarget) : defaultTarget;
+    const destination = returnToParam
+      ? sanitizeReturnTo(returnToParam, defaultTarget)
+      : defaultTarget;
     return {
       action: 'redirect',
       destination,

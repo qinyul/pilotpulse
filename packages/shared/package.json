@@ -1,0 +1,14 @@
+{
+  "name": "@pilotpulse/shared",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./generated/index.cjs",
+  "types": "./index.ts",
+  "scripts": {
+    "generate": "node generate.mjs",
+    "check": "node generate.mjs --check"
+  },
+  "dependencies": {
+    "yaml": "^2.7.0"
+  }
+}

@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+
+echo "[pre-push] Validating packages/shared/constants.yaml against generated outputs..."
+cd "$(git rev-parse --show-toplevel)/packages/shared"
+
+if [ ! -d node_modules ]; then
+  npm ci --silent
+fi
+
+npm run check

@@ -1,6 +1,6 @@
-export type UserRole = 'CLIENT' | 'TALENT' | 'ADMIN';
+import type { RegistrableRole, UserRole } from '@pilotpulse/shared';
 
-export type RegistrableRole = 'CLIENT' | 'TALENT';
+export type { RegistrableRole, UserRole };
 
 export interface UserProfileSummary {
   email: string;

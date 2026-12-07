@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import pinoHttp from 'pino-http';
+import { API_ENDPOINTS } from '@pilotpulse/shared';
 import { env } from './config/env';
 import { logger } from './lib/logger';
 import { healthRouter } from './routes/health';
@@ -26,8 +27,8 @@ export function createApp() {
     }),
   );
 
-  app.use('/health', healthRouter);
-  app.use('/api/pilots', pilotsRouter);
+  app.use(API_ENDPOINTS.health, healthRouter);
+  app.use(API_ENDPOINTS.pilots.base, pilotsRouter);
 
   app.use((_req, res) => {
     res.status(404).json({

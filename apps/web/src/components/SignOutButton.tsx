@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { FRONTEND_ROUTES } from '@pilotpulse/shared';
 import { signOut } from '@/lib/auth';
 
 export function SignOutButton() {
@@ -14,7 +15,7 @@ export function SignOutButton() {
     setLoading(true);
     try {
       await signOut();
-      router.push('/login');
+      router.push(FRONTEND_ROUTES.public.login);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign out');

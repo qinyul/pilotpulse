@@ -1,6 +1,6 @@
+import { API_ENDPOINTS } from '@pilotpulse/shared';
+import { API_BASE_URL } from '@/lib/config';
 import type { HealthResponse, PilotRequestItem } from '@/types/api';
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -23,11 +23,11 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const apiClient = {
   getHealth(): Promise<HealthResponse> {
-    return requestJson<HealthResponse>('/health');
+    return requestJson<HealthResponse>(API_ENDPOINTS.health);
   },
 
   listPilots(accessToken: string): Promise<{ data: PilotRequestItem[] }> {
-    return requestJson<{ data: PilotRequestItem[] }>('/api/pilots', {
+    return requestJson<{ data: PilotRequestItem[] }>(API_ENDPOINTS.pilots.base, {
       headers: {
         Authorization: `Bearer ${accessToken}`,
       },
