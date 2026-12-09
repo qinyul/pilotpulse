@@ -86,15 +86,23 @@ jobs:
           npm install
           eval "$(npx supabase status -o env)"
           DATABASE_URL="$DB_URL" npx prisma migrate deploy
-      - name: Run live Supabase pentest suite
-        working-directory: apps/api
+      - name: Run Supabase pentest integration tests
+        shell: bash
         run: |
+          status=0
           eval "$(npx supabase status -o env)"
-          RUN_SUPABASE_PENTEST=true \
-          SUPABASE_URL="$API_URL" \
-          SUPABASE_ANON_KEY="$ANON_KEY" \
-          SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
-          npm run test:pentest
+
+          (
+            cd apps/web && \
+            RUN_SUPABASE_PENTEST=true \
+            SUPABASE_URL="$API_URL" \
+            SUPABASE_ANON_KEY="$ANON_KEY" \
+            SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+            npm run test:pentest -- tests/pentest.supabase-local.integration.test.ts
+          ) || status=$?
+
+          npx supabase stop --no-backup || true
+          exit "$status"
       - name: Stop lean local Supabase stack
         if: always()
         working-directory: apps/web
