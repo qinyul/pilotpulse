@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { RegistrableRole, UserRole } from '@pilotpulse/shared';
 
 export type { RegistrableRole, UserRole };
@@ -27,4 +28,5 @@ export interface DashboardShellProps {
   email: string;
   role: UserRole;
   fullName?: string | null;
+  children?: ReactNode;
 }

@@ -7,6 +7,7 @@ export function DashboardShell({
   email,
   role,
   fullName,
+  children,
 }: DashboardShellProps) {
   return (
     <main className="mx-auto max-w-4xl px-6 py-12">
@@ -39,6 +40,8 @@ export function DashboardShell({
           HTTP-only cookies and protected by role-based middleware.
         </p>
       </section>
+
+      {children && <div className="mt-8">{children}</div>}
     </main>
   );
 }

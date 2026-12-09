@@ -1,5 +1,6 @@
 import { ROLES } from '@pilotpulse/shared';
 import { DashboardShell } from '@/components/DashboardShell';
+import { PilotIntakeForm } from '@/components/PilotIntakeForm';
 import { requireDashboardUser } from '@/lib/supabase/auth-server';
 
 export default async function ClientDashboardPage() {
@@ -12,6 +13,8 @@ export default async function ClientDashboardPage() {
       email={user.email}
       fullName={user.fullName}
       role={user.role}
-    />
+    >
+      <PilotIntakeForm />
+    </DashboardShell>
   );
 }

@@ -72,6 +72,8 @@ PilotPulse enforces role-based access control and multi-tenant isolation across 
 - **Auth UI & Role Portals:**
   - Public auth routes: `/login`, `/register`, `/forgot-password`, `/reset-password`.
   - Role-protected dashboards: `/dashboard/client` (`CLIENT`), `/dashboard/talent` (`TALENT`), and `/dashboard/admin` (`ADMIN`). Unauthenticated visitors are redirected to `/login?returnTo=...`, and authenticated users visiting another role's portal are redirected to their own role dashboard.
+- **Client Pilot Intake & Live Calculator (`PP-109`):**
+  - `/dashboard/client` renders `PilotIntakeForm` backed by React Hook Form + `zodResolver(PilotIntakeSchema)` from `@pilotpulse/shared` and a pure live budget/hours calculator (`apps/web/src/lib/pilot-calculator.ts`) computing weekly hours, effective hourly rate, weekly USD burn, and actionable threshold warnings.
 
 ## Quick Start (Docker)
 
