@@ -93,7 +93,7 @@ jobs:
           eval "$(npx supabase status -o env)"
 
           (
-            cd apps/web && \
+            cd apps/api && \
             npm ci --prefer-offline --no-audit && \
             RUN_SUPABASE_PENTEST=true \
             SUPABASE_URL="$API_URL" \
