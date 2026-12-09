@@ -1,5 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { PilotStatus, UserRole } from '@prisma/client';
+import { PilotIntakeSchema } from '@pilotpulse/shared';
 import { z } from 'zod';
 import { withUserRls } from '../lib/prisma';
 import { authenticate, requirePermission } from '../middleware/auth';
@@ -7,11 +8,8 @@ import { AppError } from '../middleware/errorHandler';
 
 export const pilotsRouter = Router();
 
-const createPilotSchema = z.object({
-  title: z.string().min(3).max(200),
-  description: z.string().min(10).max(5000),
-  requiredSkills: z.array(z.string().min(1)).min(1),
-  budgetHours: z.number().int().positive().max(2000),
+const createPilotRequestSchema = PilotIntakeSchema.extend({
+  description: z.string().trim().min(10).max(5000).default('Pilot request submitted via intake.'),
   status: z.enum(['DRAFT', 'CURATING']).default('DRAFT'),
 });
 
@@ -96,7 +94,7 @@ pilotsRouter.post(
         throw new AppError(400, 'MISSING_ORGANIZATION', 'User must belong to an organization');
       }
 
-      const payload = createPilotSchema.parse(req.body);
+      const payload = createPilotRequestSchema.parse(req.body);
       const curationDeadlineAt =
         payload.status === 'CURATING' ? new Date(Date.now() + 48 * 60 * 60 * 1000) : null;
 
@@ -108,8 +106,8 @@ pilotsRouter.post(
             createdById: user.sub,
             title: payload.title,
             description: payload.description,
-            requiredSkills: payload.requiredSkills,
-            budgetHours: payload.budgetHours,
+            requiredSkills: payload.required_skills,
+            budgetHours: Math.round(payload.budget_hours_cap),
             status: payload.status as PilotStatus,
             curationDeadlineAt,
           },
@@ -125,6 +123,9 @@ pilotsRouter.post(
             metadata: {
               status: created.status,
               budgetHours: created.budgetHours,
+              durationWeeks: payload.duration_weeks,
+              budgetUsdCap: payload.budget_usd_cap,
+              targetStartDate: payload.target_start_date,
             },
           },
         });

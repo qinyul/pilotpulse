@@ -2,13 +2,23 @@
   "name": "@pilotpulse/shared",
   "version": "0.1.0",
   "private": true,
-  "main": "./generated/index.cjs",
-  "types": "./index.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "scripts": {
     "generate": "node generate.mjs",
-    "check": "node generate.mjs --check"
+    "check": "node generate.mjs --check",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
-    "yaml": "^2.7.0"
+    "yaml": "^2.7.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.9.0",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.5"
   }
 }

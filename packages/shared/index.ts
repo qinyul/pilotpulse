@@ -1,7 +1,24 @@
 import { SHARED_CONSTANTS } from './generated/constants';
 import type { PathParams, RegistrableRole, UserRole } from './types';
 
-export type { PathParams, RegistrableRole, UserRole } from './types';
+export type {
+  PathParams,
+  PilotDurationWeeks,
+  PilotIntakeInput,
+  PilotIntakeOutput,
+  PilotIntakePayload,
+  RegistrableRole,
+  UserRole,
+} from './types';
+
+export {
+  PILOT_DURATION_WEEKS,
+  PILOT_MIN_REQUIRED_SKILLS,
+  PILOT_TITLE_MAX_LENGTH,
+  PILOT_TITLE_MIN_LENGTH,
+  PilotIntakeSchema,
+  isValidIsoDateString,
+} from './src/schemas/pilot-intake';
 
 export const ROLES: Readonly<Record<UserRole, UserRole>> = SHARED_CONSTANTS.roles;
 
