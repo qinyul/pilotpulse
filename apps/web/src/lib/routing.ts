@@ -21,7 +21,7 @@ export function isValidUserRole(value: unknown): value is UserRole {
 /**
  * Sanitizes `returnTo` / `next` redirect targets against open-redirect attacks.
  * Allows only relative paths starting with a single `/` and rejects `//`,
- * protocol-relative URLs, backslashes, or external origins.
+ * backslashes, control characters, encoded control/backslash differentials, or external origins.
  */
 export function sanitizeReturnTo(
   raw: string | null | undefined,
@@ -30,8 +30,25 @@ export function sanitizeReturnTo(
   if (!raw) return fallback;
   const trimmed = raw.trim();
   if (!trimmed.startsWith('/')) return fallback;
-  if (trimmed.startsWith('//') || trimmed.startsWith('/\\')) return fallback;
+  if (trimmed.startsWith('//') || trimmed.includes('\\')) return fallback;
   if (trimmed.includes('://')) return fallback;
+  if (/[\x00-\x1f\x7f]/.test(trimmed)) return fallback;
+
+  try {
+    const decoded = decodeURIComponent(trimmed);
+    if (
+      !decoded.startsWith('/') ||
+      decoded.startsWith('//') ||
+      decoded.includes('\\') ||
+      decoded.includes('://') ||
+      /[\x00-\x1f\x7f]/.test(decoded)
+    ) {
+      return fallback;
+    }
+  } catch {
+    return fallback;
+  }
+
   return trimmed;
 }
 

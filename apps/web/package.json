@@ -8,7 +8,10 @@
     "start": "next start -p 3000",
     "typecheck": "tsc --noEmit",
     "lint": "next lint",
-    "test": "vitest run"
+    "test": "vitest run --exclude 'tests/**/*.integration.test.ts'",
+    "test:pentest": "vitest run tests/**/*.integration.test.ts",
+    "supabase:start:lean": "npx supabase start --exclude studio,vector,realtime,storage,imgproxy,edge-runtime",
+    "supabase:stop:lean": "npx supabase stop --no-backup"
   },
   "dependencies": {
     "@pilotpulse/shared": "file:../../packages/shared",

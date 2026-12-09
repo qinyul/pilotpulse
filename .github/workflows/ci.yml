@@ -66,3 +66,36 @@ jobs:
       - run: npm install
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm test
+
+  pentest-supabase:
+    name: Live Supabase RLS & Auth Pentests
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Start lean local Supabase stack
+        working-directory: apps/web
+        run: npm run supabase:start:lean
+      - name: Install API dependencies & apply Prisma migrations
+        working-directory: apps/api
+        run: |
+          npm install
+          eval "$(npx supabase status -o env)"
+          DATABASE_URL="$DB_URL" npx prisma migrate deploy
+      - name: Run live Supabase pentest suite
+        working-directory: apps/api
+        run: |
+          eval "$(npx supabase status -o env)"
+          RUN_SUPABASE_PENTEST=true \
+          SUPABASE_URL="$API_URL" \
+          SUPABASE_ANON_KEY="$ANON_KEY" \
+          SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+          npm run test:pentest
+      - name: Stop lean local Supabase stack
+        if: always()
+        working-directory: apps/web
+        run: npm run supabase:stop:lean
