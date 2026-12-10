@@ -32,13 +32,22 @@ function isPrismaNotFound(err: unknown): boolean {
   return (err as DatabaseErrorLike).code === 'P2025';
 }
 
+function isZodError(err: unknown): err is ZodError {
+  return (
+    err instanceof ZodError ||
+    (err instanceof Error &&
+      err.name === 'ZodError' &&
+      typeof (err as Partial<ZodError>).flatten === 'function')
+  );
+}
+
 export function errorHandler(
   err: unknown,
   _req: Request,
   res: Response,
   _next: NextFunction,
 ): void {
-  if (err instanceof ZodError) {
+  if (isZodError(err)) {
     res.status(400).json({
       error: {
         code: 'VALIDATION_ERROR',

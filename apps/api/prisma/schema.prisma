@@ -72,6 +72,9 @@ model PilotRequest {
   description        String
   requiredSkills     String[]          @default([]) @map("required_skills")
   budgetHours        Int               @map("budget_hours")
+  durationWeeks      Int?              @map("duration_weeks")
+  budgetUsdCap       Decimal?          @map("budget_usd_cap") @db.Decimal(12, 2)
+  targetStartDate    DateTime?         @map("target_start_date") @db.Timestamptz(6)
   status             PilotStatus       @default(DRAFT)
   curationDeadlineAt DateTime?         @map("curation_deadline_at") @db.Timestamptz(6)
   createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)

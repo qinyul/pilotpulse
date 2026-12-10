@@ -1,7 +1,8 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { PilotStatus, UserRole } from '@prisma/client';
-import { PilotIntakeSchema } from '@pilotpulse/shared';
+import { PilotIntakeSchema, ROLES } from '@pilotpulse/shared';
 import { z } from 'zod';
+import { getPilotEventPublisher } from '../lib/events/pilotEvents';
 import { withUserRls } from '../lib/prisma';
 import { authenticate, requirePermission } from '../middleware/auth';
 import { AppError } from '../middleware/errorHandler';
@@ -10,7 +11,6 @@ export const pilotsRouter = Router();
 
 const createPilotRequestSchema = PilotIntakeSchema.extend({
   description: z.string().trim().min(10).max(5000).default('Pilot request submitted via intake.'),
-  status: z.enum(['DRAFT', 'CURATING']).default('DRAFT'),
 });
 
 const pilotSelect = {
@@ -21,6 +21,9 @@ const pilotSelect = {
   description: true,
   requiredSkills: true,
   budgetHours: true,
+  durationWeeks: true,
+  budgetUsdCap: true,
+  targetStartDate: true,
   status: true,
   curationDeadlineAt: true,
   createdAt: true,
@@ -52,9 +55,9 @@ pilotsRouter.get(
 
       // Layer 1 (Application Guard): explicit tenant & role scoping independent of DB RLS
       const where =
-        user.role === UserRole.CLIENT
+        user.role === (ROLES.CLIENT as UserRole)
           ? { organizationId: user.organizationId ?? '__none__' }
-          : user.role === UserRole.TALENT
+          : user.role === (ROLES.TALENT as UserRole)
             ? {
                 status: {
                   in: [PilotStatus.CURATING, PilotStatus.ACTIVE_PILOT],
@@ -86,7 +89,7 @@ pilotsRouter.post(
       const user = req.user!;
 
       // Explicit ownership/role guard in addition to dynamic permission check
-      if (user.role === UserRole.TALENT) {
+      if (user.role === (ROLES.TALENT as UserRole)) {
         throw new AppError(403, 'FORBIDDEN', 'Talent users cannot create pilot requests');
       }
 
@@ -95,8 +98,7 @@ pilotsRouter.post(
       }
 
       const payload = createPilotRequestSchema.parse(req.body);
-      const curationDeadlineAt =
-        payload.status === 'CURATING' ? new Date(Date.now() + 48 * 60 * 60 * 1000) : null;
+      const targetStartDate = new Date(payload.target_start_date);
 
       // Layer 2 (Database Backstop): execute under transaction-scoped Supabase RLS context
       const pilot = await withUserRls(user.supabaseUserId, async (tx) => {
@@ -108,8 +110,11 @@ pilotsRouter.post(
             description: payload.description,
             requiredSkills: payload.required_skills,
             budgetHours: Math.round(payload.budget_hours_cap),
-            status: payload.status as PilotStatus,
-            curationDeadlineAt,
+            durationWeeks: payload.duration_weeks,
+            budgetUsdCap: payload.budget_usd_cap,
+            targetStartDate,
+            status: PilotStatus.DRAFT,
+            curationDeadlineAt: null,
           },
           select: pilotSelect,
         });
@@ -121,7 +126,7 @@ pilotsRouter.post(
             action: 'PILOT_CREATED',
             actorId: user.sub,
             metadata: {
-              status: created.status,
+              status: PilotStatus.DRAFT,
               budgetHours: created.budgetHours,
               durationWeeks: payload.duration_weeks,
               budgetUsdCap: payload.budget_usd_cap,
@@ -131,6 +136,20 @@ pilotsRouter.post(
         });
 
         return created;
+      });
+
+      // Emit pilot.created strictly AFTER the DB transaction commits
+      await getPilotEventPublisher().publishPilotCreated({
+        pilotId: pilot.id,
+        organizationId: user.organizationId,
+        createdByUserId: user.sub,
+        title: pilot.title,
+        status: 'DRAFT',
+        durationWeeks: payload.duration_weeks,
+        budgetHoursCap: payload.budget_hours_cap,
+        budgetUsdCap: payload.budget_usd_cap,
+        requiredSkills: payload.required_skills,
+        targetStartDate: payload.target_start_date,
       });
 
       res.status(201).json({ data: pilot });

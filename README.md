@@ -102,9 +102,8 @@ All seeded accounts share the development password: `PilotPulse123!`
 
 ### Core API (`apps/api` — `:4000`)
 - `GET /health` — Service & database connectivity check
-- `POST /api/auth/login` — Authenticate with email/password and receive a JWT
 - `GET /api/pilots` — List pilot requests (organization-scoped for `CLIENT`)
-- `POST /api/pilots` — Create a pilot request (`CLIENT` / `ADMIN`) and write an `AuditLog` entry
+- `POST /api/pilots` — Create a pilot request (`CLIENT` / `ADMIN` with org). Validates payload against `PilotIntakeSchema` from `@pilotpulse/shared`, strictly initializes `status: 'DRAFT'` (`curationDeadlineAt: null`), auto-populates `organizationId` & `createdById` from `req.user`, writes a `PILOT_CREATED` `audit_logs` record inside `withUserRls(...)`, and emits a `pilot.created` event to Redis (`REDIS_URL`, stream `PILOT_EVENTS_STREAM` default `pilotpulse:events` + Pub/Sub channel `pilot.created`) after commit.
 
 ### Matching Service (`services/matching` — `:8000`)
 - `GET /internal/health` — Internal service healthcheck

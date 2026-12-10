@@ -16,6 +16,8 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   MATCHING_SERVICE_URL: z.string().url().default('http://localhost:8000'),
   INTERNAL_SERVICE_KEY: z.string().min(1).default('change-me-internal-service-key'),
+  REDIS_URL: z.string().url().optional(),
+  PILOT_EVENTS_STREAM: z.string().min(1).default('pilotpulse:events'),
 });
 
 export const env = envSchema.parse(process.env);
