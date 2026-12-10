@@ -105,10 +105,13 @@ All seeded accounts share the development password: `PilotPulse123!`
 - `GET /api/pilots` — List pilot requests (organization-scoped for `CLIENT`)
 - `POST /api/pilots` — Create a pilot request (`CLIENT` / `ADMIN` with org). Validates payload against `PilotIntakeSchema` from `@pilotpulse/shared`, strictly initializes `status: 'DRAFT'` (`curationDeadlineAt: null`), auto-populates `organizationId` & `createdById` from `req.user`, writes a `PILOT_CREATED` `audit_logs` record inside `withUserRls(...)`, and emits a `pilot.created` event to Redis (`REDIS_URL`, stream `PILOT_EVENTS_STREAM` default `pilotpulse:events` + Pub/Sub channel `pilot.created`) after commit.
 
-### Matching Service (`services/matching` — `:8000`)
-- `GET /internal/health` — Internal service healthcheck
-- `POST /internal/pilots/<uuid:pilot_id>/score` — Deterministic skill-overlap candidate ranking (requires `X-Service-Key` or Bearer JWT)
-- `GET /internal/pilots/sla-alerts` — Lists `CURATING` pilots approaching or breaching the 48-hour SLA (requires `X-Service-Key` or Bearer JWT)
+### Matching Service (`services/matching` — `:8000`, FastAPI + `asyncpg`)
+- **Read-Only Replica Pool:** Connects to `DATABASE_REPLICA_URL` (falling back to `DATABASE_URL`) using SQLAlchemy 2.0 async + `asyncpg` with `default_transaction_read_only = "on"` enforced at the PostgreSQL session level.
+- **OpenAPI Docs:** Interactive Swagger UI live at `http://localhost:8000/docs` with HTTP Bearer JWT authorization.
+- **Endpoints:**
+  - `GET /health` & `GET /internal/health` — Async replica `SELECT 1` healthcheck
+  - `GET /api/matching/pilots/{pilot_id}` — Read-only pilot specification lookup (JWT-protected)
+  - `GET /api/matching/talents` — Paginated read-only talent pool lookup (JWT-protected)
 
 ## Running Tests & Checks Locally
 

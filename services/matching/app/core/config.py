@@ -1,0 +1,41 @@
+from functools import lru_cache
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def normalize_asyncpg_url(url: str) -> str:
+    """Ensure PostgreSQL URLs use the SQLAlchemy asyncpg driver."""
+    if url.startswith("postgresql+asyncpg://"):
+        return url
+    if url.startswith("postgresql://"):
+        return url.replace("postgresql://", "postgresql+asyncpg://", 1)
+    if url.startswith("postgres://"):
+        return url.replace("postgres://", "postgresql+asyncpg://", 1)
+    return url
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    APP_ENV: str = "development"
+    LOG_LEVEL: str = "info"
+    CORS_ORIGIN: str = "http://localhost:3000"
+
+    DATABASE_URL: str = "postgresql://pilotpulse:pilotpulse_dev_password@localhost:5432/pilotpulse"
+    DATABASE_REPLICA_URL: str | None = None
+    DB_POOL_SIZE: int = 5
+    DB_MAX_OVERFLOW: int = 10
+
+    SUPABASE_JWT_SECRET: str = "your-supabase-jwt-secret"
+    SUPABASE_JWKS_URL: str | None = None
+    JWT_ALGORITHM: str = "HS256"
+    INTERNAL_SERVICE_KEY: str = "change-me-internal-service-key"
+
+    @property
+    def replica_dsn(self) -> str:
+        raw = self.DATABASE_REPLICA_URL or self.DATABASE_URL
+        return normalize_asyncpg_url(raw)
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()

@@ -60,9 +60,10 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-pilotpulse}:${POSTGRES_PASSWORD:-pilotpulse_dev_password}@postgres:5432/${POSTGRES_DB:-pilotpulse}
-      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-change-me-django-secret-key}
-      DJANGO_DEBUG: ${DJANGO_DEBUG:-false}
-      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,matching}
+      DATABASE_REPLICA_URL: ${DATABASE_REPLICA_URL:-postgresql://${POSTGRES_USER:-pilotpulse}:${POSTGRES_PASSWORD:-pilotpulse_dev_password}@postgres:5432/${POSTGRES_DB:-pilotpulse}}
+      APP_ENV: ${APP_ENV:-production}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
       INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-change-me-internal-service-key}
       SUPABASE_JWT_SECRET: ${SUPABASE_JWT_SECRET:-your-supabase-jwt-secret}
     ports:
