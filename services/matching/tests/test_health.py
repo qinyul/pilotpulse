@@ -17,6 +17,20 @@ async def test_health_and_internal_health(
         assert body["read_only"] is True
 
 
+async def test_health_returns_503_when_database_is_unavailable(
+    client: AsyncClient, mock_db_session: AsyncMock
+) -> None:
+    mock_db_session.execute.side_effect = RuntimeError("replica connection refused")
+
+    for path in ("/health", "/internal/health"):
+        res = await client.get(path)
+        assert res.status_code == 503
+        body = res.json()
+        assert body["status"] == "degraded"
+        assert body["database"] == "unavailable"
+        assert body["read_only"] is True
+
+
 async def test_openapi_docs_and_bearer_security_scheme(client: AsyncClient) -> None:
     docs_res = await client.get("/docs")
     assert docs_res.status_code == 200

@@ -1,4 +1,5 @@
 from collections.abc import AsyncGenerator
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock
 import jwt
 import pytest
@@ -29,15 +30,20 @@ async def client(mock_db_session: AsyncMock) -> AsyncGenerator[AsyncClient, None
 
 def make_test_jwt(
     sub: str = "11111111-1111-4111-8111-111111111111",
-    email: str = "client@acme.dev",
-    role: str = "CLIENT",
+    email: str = "admin@pilotpulse.dev",
+    role: str = "ADMIN",
+    expired: bool = False,
 ) -> str:
     settings = get_settings()
+    exp = datetime.now(timezone.utc) + (
+        timedelta(minutes=-5) if expired else timedelta(minutes=30)
+    )
     return jwt.encode(
         {
             "sub": sub,
             "email": email,
             "aud": "authenticated",
+            "exp": exp,
             "app_metadata": {"role": role},
         },
         settings.SUPABASE_JWT_SECRET,

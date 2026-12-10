@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_db
-from app.core.security import CurrentUser, get_current_user
+from app.core.security import CurrentUser, require_roles
 from app.models.read_models import PilotRequestReadModel, TalentProfileReadModel
 from app.schemas.curation import PilotSpecOut, TalentListOut, TalentProfileOut
 
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/matching", tags=["Curation (Read-Only)"])
 @router.get("/pilots/{pilot_id}", response_model=PilotSpecOut)
 async def get_pilot_spec(
     pilot_id: UUID,
-    _user: CurrentUser = Depends(get_current_user),
+    _user: CurrentUser = Depends(require_roles("ADMIN")),
     db: AsyncSession = Depends(get_db),
 ) -> PilotSpecOut:
     result = await db.execute(
@@ -33,7 +33,7 @@ async def get_pilot_spec(
 async def list_talents(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
-    _user: CurrentUser = Depends(get_current_user),
+    _user: CurrentUser = Depends(require_roles("ADMIN")),
     db: AsyncSession = Depends(get_db),
 ) -> TalentListOut:
     result = await db.execute(

@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,6 +30,12 @@ class Settings(BaseSettings):
     SUPABASE_JWKS_URL: str | None = None
     JWT_ALGORITHM: str = "HS256"
     INTERNAL_SERVICE_KEY: str = "change-me-internal-service-key"
+
+    @model_validator(mode="after")
+    def validate_production_secrets(self) -> "Settings":
+        if self.APP_ENV == "production" and self.SUPABASE_JWT_SECRET == "your-supabase-jwt-secret":
+            raise ValueError("SUPABASE_JWT_SECRET must be set to a non-placeholder value in production")
+        return self
 
     @property
     def replica_dsn(self) -> str:
