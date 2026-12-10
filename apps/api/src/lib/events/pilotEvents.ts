@@ -45,7 +45,7 @@ export class RedisPilotEventPublisher implements PilotEventPublisher {
   }
 
   /**
-   * Publishes `pilot.created` to Redis Streams (`XADD`) and Pub/Sub (`PUBLISH`).
+   * Publishes `pilot.created` to Redis Streams (`XADD`).
    * Broker failures are logged non-fatally after DB commit so atomic DB persistence
    * is never rolled back by a transient broker outage.
    */
@@ -70,7 +70,6 @@ export class RedisPilotEventPublisher implements PilotEventPublisher {
         'payload',
         serialized,
       );
-      await client.publish(event.event, serialized);
     } catch (err) {
       logger.error(
         { err, event: event.event, pilotId: data.pilotId },

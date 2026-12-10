@@ -1,5 +1,6 @@
 import { createApp } from './app';
 import { env } from './config/env';
+import { getPilotEventPublisher } from './lib/events/pilotEvents';
 import { logger } from './lib/logger';
 import { prisma } from './lib/prisma';
 
@@ -12,7 +13,10 @@ const server = app.listen(env.PORT, () => {
 async function shutdown(signal: string): Promise<void> {
   logger.info({ signal }, 'Shutting down PilotPulse API');
   server.close(async () => {
-    await prisma.$disconnect();
+    await Promise.all([
+      prisma.$disconnect(),
+      getPilotEventPublisher().close?.(),
+    ]);
     process.exit(0);
   });
 }

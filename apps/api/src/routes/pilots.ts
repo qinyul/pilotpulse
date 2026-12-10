@@ -3,9 +3,14 @@ import { PilotStatus, UserRole } from '@prisma/client';
 import { PilotIntakeSchema, ROLES } from '@pilotpulse/shared';
 import { z } from 'zod';
 import { getPilotEventPublisher } from '../lib/events/pilotEvents';
+import { logger } from '../lib/logger';
 import { withUserRls } from '../lib/prisma';
-import { authenticate, requirePermission } from '../middleware/auth';
-import { AppError } from '../middleware/errorHandler';
+import {
+  authenticate,
+  requireOrganization,
+  requirePermission,
+  requireRole,
+} from '../middleware/auth';
 
 export const pilotsRouter = Router();
 
@@ -84,19 +89,12 @@ pilotsRouter.get(
 pilotsRouter.post(
   '/',
   requirePermission('pilots.create'),
+  requireRole(ROLES.CLIENT as UserRole, ROLES.ADMIN as UserRole),
+  requireOrganization,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const user = req.user!;
-
-      // Explicit ownership/role guard in addition to dynamic permission check
-      if (user.role === (ROLES.TALENT as UserRole)) {
-        throw new AppError(403, 'FORBIDDEN', 'Talent users cannot create pilot requests');
-      }
-
-      if (!user.organizationId) {
-        throw new AppError(400, 'MISSING_ORGANIZATION', 'User must belong to an organization');
-      }
-
+      const organizationId = user.organizationId!;
       const payload = createPilotRequestSchema.parse(req.body);
       const targetStartDate = new Date(payload.target_start_date);
 
@@ -104,7 +102,7 @@ pilotsRouter.post(
       const pilot = await withUserRls(user.supabaseUserId, async (tx) => {
         const created = await tx.pilotRequest.create({
           data: {
-            organizationId: user.organizationId!,
+            organizationId,
             createdById: user.sub,
             title: payload.title,
             description: payload.description,
@@ -138,19 +136,23 @@ pilotsRouter.post(
         return created;
       });
 
-      // Emit pilot.created strictly AFTER the DB transaction commits
-      await getPilotEventPublisher().publishPilotCreated({
-        pilotId: pilot.id,
-        organizationId: user.organizationId,
-        createdByUserId: user.sub,
-        title: pilot.title,
-        status: 'DRAFT',
-        durationWeeks: payload.duration_weeks,
-        budgetHoursCap: payload.budget_hours_cap,
-        budgetUsdCap: payload.budget_usd_cap,
-        requiredSkills: payload.required_skills,
-        targetStartDate: payload.target_start_date,
-      });
+      // Emit pilot.created non-blockingly AFTER the DB transaction commits
+      void getPilotEventPublisher()
+        .publishPilotCreated({
+          pilotId: pilot.id,
+          organizationId,
+          createdByUserId: user.sub,
+          title: pilot.title,
+          status: 'DRAFT',
+          durationWeeks: payload.duration_weeks,
+          budgetHoursCap: pilot.budgetHours,
+          budgetUsdCap: payload.budget_usd_cap,
+          requiredSkills: payload.required_skills,
+          targetStartDate: payload.target_start_date,
+        })
+        .catch((err) => {
+          logger.error({ err, pilotId: pilot.id }, 'Unhandled error publishing pilot.created');
+        });
 
       res.status(201).json({ data: pilot });
     } catch (err) {

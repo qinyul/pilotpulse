@@ -120,3 +120,12 @@ export function requireRole(...allowedRoles: UserRole[]) {
     next();
   };
 }
+
+export function requireOrganization(req: Request, _res: Response, next: NextFunction): void {
+  if (!req.user?.organizationId) {
+    next(new AppError(400, 'MISSING_ORGANIZATION', 'User must belong to an organization'));
+    return;
+  }
+
+  next();
+}
