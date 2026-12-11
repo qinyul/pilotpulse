@@ -17,6 +17,7 @@ class SlaStatus(StrEnum):
     BREACHED = "BREACHED"
     NOT_STARTED = "NOT_STARTED"
     COMPLETED = "COMPLETED"
+    CANCELLED = "CANCELLED"
 
 
 @dataclass(frozen=True)
@@ -48,6 +49,17 @@ def compute_sla_snapshot(
         return SlaSnapshot(
             pilot_status=pilot_status,
             sla_status=SlaStatus.NOT_STARTED,
+            curation_deadline_at=deadline_utc,
+            remaining_hours=0,
+            remaining_minutes=0,
+            remaining_seconds=0,
+            checked_at=now_utc,
+        )
+
+    if pilot_status == "CANCELLED":
+        return SlaSnapshot(
+            pilot_status=pilot_status,
+            sla_status=SlaStatus.CANCELLED,
             curation_deadline_at=deadline_utc,
             remaining_hours=0,
             remaining_minutes=0,
