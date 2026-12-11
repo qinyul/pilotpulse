@@ -1,5 +1,4 @@
 from uuid import UUID
-from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,6 +17,10 @@ from app.services.scoring import (
 )
 
 
+class PilotNotFoundError(Exception):
+    """Raised when a requested pilot_id does not exist in pilot_requests."""
+
+
 async def get_pilot_recommendations(
     db: AsyncSession,
     pilot_id: UUID,
@@ -28,12 +31,11 @@ async def get_pilot_recommendations(
     )
     pilot = pilot_result.scalar_one_or_none()
     if pilot is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Pilot request not found",
-        )
+        raise PilotNotFoundError(f"Pilot request {pilot_id} not found")
 
-    talents_result = await db.execute(select(TalentProfileReadModel))
+    talents_result = await db.execute(
+        select(TalentProfileReadModel).where(TalentProfileReadModel.is_available.is_(True))
+    )
     talent_rows = talents_result.scalars().all()
 
     brief = PilotBriefInput(
@@ -53,13 +55,14 @@ async def get_pilot_recommendations(
             skills=tuple(row.skills or []),
             hourly_rate=row.hourly_rate,
             is_available=row.is_available,
+            available_from=getattr(row, "available_from", None),
             past_pilot_rating=getattr(row, "past_pilot_rating", None),
         )
         for row in talent_rows
     ]
 
-    ranked = rank_candidates(brief, candidates, top_k=top_k)
     target_rate = compute_target_hourly_rate(brief.budget_usd_cap, brief.budget_hours)
+    ranked = rank_candidates(brief, candidates, top_k=top_k, target_hourly_rate=target_rate)
 
     return PilotRecommendationsOut(
         pilot_id=pilot.id,

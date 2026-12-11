@@ -12,7 +12,7 @@ from app.schemas.curation import (
     TalentListOut,
     TalentProfileOut,
 )
-from app.services.matching_service import get_pilot_recommendations
+from app.services.matching_service import PilotNotFoundError, get_pilot_recommendations
 from app.services.scoring import DEFAULT_TOP_K
 
 router = APIRouter(prefix="/api/matching", tags=["Curation (Read-Only)"])
@@ -63,4 +63,10 @@ async def get_recommendations(
     _user: CurrentUser = Depends(require_roles("ADMIN")),
     db: AsyncSession = Depends(get_db),
 ) -> PilotRecommendationsOut:
-    return await get_pilot_recommendations(db, pilot_id=pilot_id, top_k=DEFAULT_TOP_K)
+    try:
+        return await get_pilot_recommendations(db, pilot_id=pilot_id, top_k=DEFAULT_TOP_K)
+    except PilotNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Pilot request not found",
+        ) from exc

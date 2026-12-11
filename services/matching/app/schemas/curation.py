@@ -70,6 +70,6 @@ class PilotRecommendationsOut(BaseModel):
     pilot_id: UUID
     pilot_title: str
     required_skills: list[str]
-    target_hourly_rate: float | None = None
+    target_hourly_rate: Decimal | None = None
     top_k: int
     recommendations: list[TalentRecommendationOut]

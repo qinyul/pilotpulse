@@ -81,7 +81,7 @@ async def test_recommendations_returns_top_5_ranked_candidates_with_breakdown(
     assert res.status_code == 200
     body = res.json()
     assert body["pilot_id"] == str(pilot_id)
-    assert body["target_hourly_rate"] == 120.0
+    assert body["target_hourly_rate"] == "120.00"
     assert body["top_k"] == 5
     assert len(body["recommendations"]) == 5
 

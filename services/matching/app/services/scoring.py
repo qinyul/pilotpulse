@@ -1,7 +1,7 @@
+from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime
-from decimal import Decimal
-from typing import Iterable
+from datetime import datetime, timezone
+from decimal import Decimal, ROUND_HALF_UP
 from uuid import UUID
 
 SKILL_WEIGHT = 0.50
@@ -58,16 +58,19 @@ class ScoredCandidate:
     breakdown: ScoreBreakdown
 
 
+def _ensure_utc(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+
+
 def compute_target_hourly_rate(
     budget_usd_cap: Decimal | None,
     budget_hours: int,
-) -> float | None:
-    if budget_usd_cap is None or budget_hours <= 0:
+) -> Decimal | None:
+    if budget_usd_cap is None or budget_hours <= 0 or budget_usd_cap <= 0:
         return None
-    cap = float(budget_usd_cap)
-    if cap <= 0:
-        return None
-    return round(cap / budget_hours, 2)
+    return (budget_usd_cap / Decimal(budget_hours)).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
 
 
 def compute_skill_score(
@@ -90,16 +93,17 @@ def compute_skill_score(
 
 def compute_rate_score(
     hourly_rate: Decimal,
-    target_hourly_rate: float | None,
+    target_hourly_rate: Decimal | float | None,
 ) -> float:
     if target_hourly_rate is None or target_hourly_rate <= 0:
         return NEUTRAL_RATE_BASELINE
 
     rate = float(hourly_rate)
-    if rate <= target_hourly_rate:
+    target = float(target_hourly_rate)
+    if rate <= target:
         return 1.0
 
-    overage_ratio = (rate - target_hourly_rate) / target_hourly_rate
+    overage_ratio = (rate - target) / target
     return round(max(0.0, 1.0 - overage_ratio), 4)
 
 
@@ -114,10 +118,13 @@ def compute_availability_score(
     if target_start_date is None or available_from is None:
         return 1.0
 
-    if available_from <= target_start_date:
+    target_utc = _ensure_utc(target_start_date)
+    available_utc = _ensure_utc(available_from)
+
+    if available_utc <= target_utc:
         return 1.0
 
-    delay_days = (available_from - target_start_date).total_seconds() / 86400.0
+    delay_days = (available_utc - target_utc).total_seconds() / 86400.0
     return round(max(0.0, 1.0 - (delay_days / AVAILABILITY_DECAY_DAYS)), 4)
 
 
@@ -132,7 +139,7 @@ def compute_rating_score(past_pilot_rating: float | None) -> float:
 def score_candidate(
     brief: PilotBriefInput,
     candidate: TalentCandidateInput,
-    target_hourly_rate: float | None = None,
+    target_hourly_rate: Decimal | float | None = None,
 ) -> ScoredCandidate:
     if target_hourly_rate is None:
         target_hourly_rate = compute_target_hourly_rate(brief.budget_usd_cap, brief.budget_hours)
@@ -175,8 +182,13 @@ def rank_candidates(
     brief: PilotBriefInput,
     candidates: Iterable[TalentCandidateInput],
     top_k: int = DEFAULT_TOP_K,
+    target_hourly_rate: Decimal | float | None = ...,  # type: ignore[assignment]
 ) -> list[ScoredCandidate]:
-    target_rate = compute_target_hourly_rate(brief.budget_usd_cap, brief.budget_hours)
+    target_rate = (
+        compute_target_hourly_rate(brief.budget_usd_cap, brief.budget_hours)
+        if target_hourly_rate is ...
+        else target_hourly_rate
+    )
     scored = [score_candidate(brief, candidate, target_rate) for candidate in candidates]
     ranked = sorted(
         scored,

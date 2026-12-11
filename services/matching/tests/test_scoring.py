@@ -118,3 +118,13 @@ def test_deterministic_tie_breaking_and_top_5_truncation() -> None:
     # Scores are strictly non-increasing
     scores = [item.match_score for item in ranked]
     assert scores == sorted(scores, reverse=True)
+
+
+def test_availability_handles_naive_vs_utc_aware_datetimes() -> None:
+    brief = _make_brief(target_start_date=datetime(2026, 12, 20, 0, 0))  # naive
+    candidate = _make_candidate(
+        1,
+        available_from=datetime(2026, 12, 20, 0, 0, tzinfo=timezone.utc),  # aware
+    )
+    scored = score_candidate(brief, candidate)
+    assert scored.breakdown.availability == 1.0
