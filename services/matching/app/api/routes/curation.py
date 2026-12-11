@@ -6,7 +6,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import get_db
 from app.core.security import CurrentUser, require_roles
 from app.models.read_models import PilotRequestReadModel, TalentProfileReadModel
-from app.schemas.curation import PilotSpecOut, TalentListOut, TalentProfileOut
+from app.schemas.curation import (
+    PilotRecommendationsOut,
+    PilotSpecOut,
+    TalentListOut,
+    TalentProfileOut,
+)
+from app.services.matching_service import get_pilot_recommendations
+from app.services.scoring import DEFAULT_TOP_K
 
 router = APIRouter(prefix="/api/matching", tags=["Curation (Read-Only)"])
 
@@ -48,3 +55,12 @@ async def list_talents(
         limit=limit,
         offset=offset,
     )
+
+
+@router.get("/pilot/{pilot_id}/recommendations", response_model=PilotRecommendationsOut)
+async def get_recommendations(
+    pilot_id: UUID,
+    _user: CurrentUser = Depends(require_roles("ADMIN")),
+    db: AsyncSession = Depends(get_db),
+) -> PilotRecommendationsOut:
+    return await get_pilot_recommendations(db, pilot_id=pilot_id, top_k=DEFAULT_TOP_K)

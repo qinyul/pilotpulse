@@ -46,3 +46,30 @@ class TalentListOut(BaseModel):
     data: list[TalentProfileOut]
     limit: int
     offset: int
+
+
+class ScoreBreakdownOut(BaseModel):
+    skill_match: float
+    rate_fit: float
+    availability: float
+    past_rating: float
+
+
+class TalentRecommendationOut(BaseModel):
+    talent_profile_id: UUID
+    user_id: UUID
+    match_score: float
+    match_percentage: float
+    matched_skills: list[str]
+    hourly_rate: Decimal
+    is_available: bool
+    breakdown: ScoreBreakdownOut
+
+
+class PilotRecommendationsOut(BaseModel):
+    pilot_id: UUID
+    pilot_title: str
+    required_skills: list[str]
+    target_hourly_rate: float | None = None
+    top_k: int
+    recommendations: list[TalentRecommendationOut]

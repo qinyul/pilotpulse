@@ -109,9 +109,10 @@ All seeded accounts share the development password: `PilotPulse123!`
 - **Read-Only Replica Pool:** Connects to `DATABASE_REPLICA_URL` (falling back to `DATABASE_URL`) using SQLAlchemy 2.0 async + `asyncpg` with `default_transaction_read_only = "on"` enforced at the PostgreSQL session level.
 - **OpenAPI Docs:** Interactive Swagger UI live at `http://localhost:8000/docs` with HTTP Bearer JWT authorization.
 - **Endpoints:**
-  - `GET /health` & `GET /internal/health` — Async replica `SELECT 1` healthcheck
-  - `GET /api/matching/pilots/{pilot_id}` — Read-only pilot specification lookup (JWT-protected)
-  - `GET /api/matching/talents` — Paginated read-only talent pool lookup (JWT-protected)
+  - `GET /health` & `GET /internal/health` — Async replica `SELECT 1` healthcheck (`503` when degraded)
+  - `GET /api/matching/pilots/{pilot_id}` — Read-only pilot specification lookup (`ADMIN` JWT)
+  - `GET /api/matching/talents` — Paginated read-only talent pool lookup (`ADMIN` JWT)
+  - `GET /api/matching/pilot/{pilot_id}/recommendations` — Returns top 5 talent candidates ranked by deterministic weighted affinity score (**50%** skill match, **20%** hourly rate vs. budget, **20%** availability window, **10%** past pilot rating with neutral cold-start baseline) (`ADMIN` JWT)
 
 ## Running Tests & Checks Locally
 
