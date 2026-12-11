@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     INTERNAL_SERVICE_KEY: str = "change-me-internal-service-key"
 
+    REDIS_URL: str = "redis://localhost:6379/0"
+    SLA_APPROACHING_THRESHOLD_HOURS: int = 12
+
     @model_validator(mode="after")
     def validate_production_secrets(self) -> "Settings":
         if self.APP_ENV == "production" and self.SUPABASE_JWT_SECRET == "your-supabase-jwt-secret":

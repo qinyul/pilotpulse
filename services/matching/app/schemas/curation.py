@@ -73,3 +73,15 @@ class PilotRecommendationsOut(BaseModel):
     target_hourly_rate: Decimal | None = None
     top_k: int
     recommendations: list[TalentRecommendationOut]
+
+
+class PilotSlaOut(BaseModel):
+    pilot_id: UUID
+    pilot_status: str
+    sla_status: str
+    curation_deadline_at: datetime | None = None
+    remaining_hours: int
+    remaining_minutes: int
+    remaining_seconds: int
+    source: str
+    checked_at: datetime

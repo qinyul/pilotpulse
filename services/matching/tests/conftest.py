@@ -7,21 +7,32 @@ from httpx import ASGITransport, AsyncClient
 
 from app.core.config import get_settings
 from app.core.db import get_db
+from app.core.redis import get_redis
 from app.main import app
 
 
 @pytest.fixture
 def mock_db_session() -> AsyncMock:
-    session = AsyncMock()
-    return session
+    return AsyncMock()
 
 
 @pytest.fixture
-async def client(mock_db_session: AsyncMock) -> AsyncGenerator[AsyncClient, None]:
+def mock_redis() -> AsyncMock:
+    redis = AsyncMock()
+    redis.get.return_value = None
+    return redis
+
+
+@pytest.fixture
+async def client(
+    mock_db_session: AsyncMock,
+    mock_redis: AsyncMock,
+) -> AsyncGenerator[AsyncClient, None]:
     async def _override_get_db() -> AsyncGenerator[AsyncMock, None]:
         yield mock_db_session
 
     app.dependency_overrides[get_db] = _override_get_db
+    app.dependency_overrides[get_redis] = lambda: mock_redis
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://testserver") as ac:
         yield ac

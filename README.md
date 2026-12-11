@@ -113,6 +113,7 @@ All seeded accounts share the development password: `PilotPulse123!`
   - `GET /api/matching/pilots/{pilot_id}` — Read-only pilot specification lookup (`ADMIN` JWT)
   - `GET /api/matching/talents` — Paginated read-only talent pool lookup (`ADMIN` JWT)
   - `GET /api/matching/pilot/{pilot_id}/recommendations` — Returns top 5 talent candidates ranked by deterministic weighted affinity score (**50%** skill match, **20%** hourly rate vs. budget, **20%** availability window, **10%** past pilot rating with neutral cold-start baseline) (`ADMIN` JWT)
+  - `GET /api/pilots/{pilot_id}/sla` — 48-hour curation SLA countdown timer backed by Redis TTL cache (`REDIS_URL`, key `pilotpulse:sla:{pilot_id}`) with automatic PostgreSQL read-replica fallback (`ON_TRACK` > 12h, `APPROACHING_BREACH` <= 12h, `BREACHED` == 0s, or `NOT_STARTED`/`COMPLETED` for non-`CURATING` pilots) (`ADMIN` JWT)
 
 ## Running Tests & Checks Locally
 

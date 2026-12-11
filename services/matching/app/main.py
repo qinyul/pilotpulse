@@ -4,13 +4,16 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes.curation import router as curation_router
 from app.api.routes.health import router as health_router
+from app.api.routes.sla import router as sla_router
 from app.core.config import get_settings
 from app.core.db import dispose_engine
+from app.core.redis import close_redis
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     yield
+    await close_redis()
     await dispose_engine()
 
 
@@ -36,6 +39,7 @@ def create_app() -> FastAPI:
 
     app.include_router(health_router)
     app.include_router(curation_router)
+    app.include_router(sla_router)
 
     return app
 
