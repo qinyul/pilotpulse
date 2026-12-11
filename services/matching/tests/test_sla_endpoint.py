@@ -101,3 +101,48 @@ async def test_sla_endpoint_degrades_gracefully_on_redis_error(
     body = res.json()
     assert body["source"] == "postgres_fallback"
     assert body["sla_status"] == "APPROACHING_BREACH"
+
+
+async def test_sla_endpoint_warms_redis_cache_on_miss_for_active_curating_pilot(
+    client: AsyncClient, mock_db_session: AsyncMock, mock_redis: AsyncMock
+) -> None:
+    deadline = datetime.now(timezone.utc) + timedelta(hours=24)
+    mock_db_session.get.return_value = SimpleNamespace(
+        id=PILOT_ID,
+        status="CURATING",
+        curation_deadline_at=deadline,
+    )
+    mock_redis.get.return_value = None
+
+    token = make_test_jwt(role="ADMIN")
+    res = await client.get(
+        f"/api/pilots/{PILOT_ID}/sla",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["source"] == "postgres_fallback"
+    assert body["sla_status"] == "ON_TRACK"
+    mock_redis.set.assert_awaited_once()
+
+
+async def test_sla_endpoint_clears_redis_key_for_non_curating_pilot(
+    client: AsyncClient, mock_db_session: AsyncMock, mock_redis: AsyncMock
+) -> None:
+    deadline = datetime.now(timezone.utc) + timedelta(hours=24)
+    mock_db_session.get.return_value = SimpleNamespace(
+        id=PILOT_ID,
+        status="ACTIVE_PILOT",
+        curation_deadline_at=deadline,
+    )
+
+    token = make_test_jwt(role="ADMIN")
+    res = await client.get(
+        f"/api/pilots/{PILOT_ID}/sla",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["sla_status"] == "COMPLETED"
+    assert body["remaining_seconds"] == 0
+    mock_redis.delete.assert_awaited_once()

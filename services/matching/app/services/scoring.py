@@ -1,8 +1,10 @@
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 from uuid import UUID
+
+from app.core.time import ensure_utc
 
 SKILL_WEIGHT = 0.50
 RATE_WEIGHT = 0.20
@@ -56,10 +58,6 @@ class ScoredCandidate:
     hourly_rate: Decimal
     is_available: bool
     breakdown: ScoreBreakdown
-
-
-def _ensure_utc(dt: datetime) -> datetime:
-    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
 
 
 def compute_target_hourly_rate(
@@ -118,8 +116,8 @@ def compute_availability_score(
     if target_start_date is None or available_from is None:
         return 1.0
 
-    target_utc = _ensure_utc(target_start_date)
-    available_utc = _ensure_utc(available_from)
+    target_utc = ensure_utc(target_start_date)
+    available_utc = ensure_utc(available_from)
 
     if available_utc <= target_utc:
         return 1.0

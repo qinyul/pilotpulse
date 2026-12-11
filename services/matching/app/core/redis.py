@@ -10,7 +10,12 @@ def get_redis() -> Redis:
     global _redis_client
     if _redis_client is None:
         settings = get_settings()
-        _redis_client = Redis.from_url(settings.REDIS_URL, decode_responses=True)
+        _redis_client = Redis.from_url(
+            settings.REDIS_URL,
+            decode_responses=True,
+            socket_connect_timeout=1.0,
+            socket_timeout=1.0,
+        )
     return _redis_client
 
 

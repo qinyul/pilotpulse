@@ -4,10 +4,10 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_db
+from app.core.exceptions import PilotNotFoundError
 from app.core.redis import get_redis
 from app.core.security import CurrentUser, require_roles
 from app.schemas.curation import PilotSlaOut
-from app.services.matching_service import PilotNotFoundError
 from app.services.sla_service import get_pilot_sla
 
 router = APIRouter(prefix="/api/pilots", tags=["Curation SLA"])

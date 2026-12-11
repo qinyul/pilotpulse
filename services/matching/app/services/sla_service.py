@@ -1,13 +1,14 @@
 from datetime import datetime, timezone
+from typing import Literal
 from uuid import UUID
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.exceptions import PilotNotFoundError
 from app.models.read_models import PilotRequestReadModel
 from app.schemas.curation import PilotSlaOut
-from app.services.matching_service import PilotNotFoundError
 from app.services.sla import (
     SLA_TTL_SECONDS,
     build_sla_redis_key,
@@ -57,7 +58,13 @@ async def get_pilot_sla(
     pilot_id: UUID,
     now: datetime | None = None,
 ) -> PilotSlaOut:
-    """Return SLA countdown for a pilot using Redis TTL cache with PostgreSQL fallback."""
+    """Return SLA countdown for a pilot using Redis TTL cache with PostgreSQL fallback.
+
+    PostgreSQL is intentionally queried first as the authoritative source for
+    `pilot.status` while `apps/api` status-transition cache invalidation
+    (PP-115/PP-116) is not yet wired, with Redis serving as the active
+    `CURATING` TTL cache.
+    """
     pilot = await db.get(PilotRequestReadModel, pilot_id)
     if pilot is None:
         raise PilotNotFoundError(f"Pilot request {pilot_id} not found")
@@ -76,7 +83,7 @@ async def get_pilot_sla(
         return PilotSlaOut(
             pilot_id=pilot.id,
             pilot_status=snapshot.pilot_status,
-            sla_status=snapshot.sla_status.value,
+            sla_status=snapshot.sla_status,
             curation_deadline_at=snapshot.curation_deadline_at,
             remaining_hours=snapshot.remaining_hours,
             remaining_minutes=snapshot.remaining_minutes,
@@ -94,6 +101,7 @@ async def get_pilot_sla(
         except (RedisError, ValueError):
             cached_deadline = None
 
+    source: Literal["redis_cache", "postgres_fallback"]
     if cached_deadline is not None:
         snapshot = compute_sla_snapshot(
             pilot_status=pilot.status,
@@ -116,7 +124,7 @@ async def get_pilot_sla(
     return PilotSlaOut(
         pilot_id=pilot.id,
         pilot_status=snapshot.pilot_status,
-        sla_status=snapshot.sla_status.value,
+        sla_status=snapshot.sla_status,
         curation_deadline_at=snapshot.curation_deadline_at,
         remaining_hours=snapshot.remaining_hours,
         remaining_minutes=snapshot.remaining_minutes,

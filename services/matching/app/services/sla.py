@@ -3,6 +3,8 @@ from datetime import datetime, timezone
 from enum import StrEnum
 from uuid import UUID
 
+from app.core.time import ensure_utc
+
 SLA_DURATION_HOURS = 48
 SLA_TTL_SECONDS = SLA_DURATION_HOURS * 3600
 SLA_REDIS_KEY_PREFIX = "pilotpulse:sla:"
@@ -28,10 +30,6 @@ class SlaSnapshot:
     checked_at: datetime
 
 
-def _ensure_utc(dt: datetime) -> datetime:
-    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
-
-
 def build_sla_redis_key(pilot_id: UUID | str) -> str:
     return f"{SLA_REDIS_KEY_PREFIX}{pilot_id}"
 
@@ -43,10 +41,10 @@ def compute_sla_snapshot(
     warning_threshold_hours: int = DEFAULT_WARNING_THRESHOLD_HOURS,
 ) -> SlaSnapshot:
     """Pure, deterministic 48-hour curation SLA countdown & status classifier."""
-    now_utc = _ensure_utc(now) if now is not None else datetime.now(timezone.utc)
-    deadline_utc = _ensure_utc(curation_deadline_at) if curation_deadline_at is not None else None
+    now_utc = ensure_utc(now) if now is not None else datetime.now(timezone.utc)
+    deadline_utc = ensure_utc(curation_deadline_at) if curation_deadline_at is not None else None
 
-    if pilot_status == "DRAFT" or deadline_utc is None:
+    if pilot_status == "DRAFT":
         return SlaSnapshot(
             pilot_status=pilot_status,
             sla_status=SlaStatus.NOT_STARTED,
@@ -62,6 +60,17 @@ def compute_sla_snapshot(
             pilot_status=pilot_status,
             sla_status=SlaStatus.COMPLETED,
             curation_deadline_at=deadline_utc,
+            remaining_hours=0,
+            remaining_minutes=0,
+            remaining_seconds=0,
+            checked_at=now_utc,
+        )
+
+    if deadline_utc is None:
+        return SlaSnapshot(
+            pilot_status=pilot_status,
+            sla_status=SlaStatus.NOT_STARTED,
+            curation_deadline_at=None,
             remaining_hours=0,
             remaining_minutes=0,
             remaining_seconds=0,

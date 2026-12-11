@@ -2,6 +2,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.exceptions import PilotNotFoundError
 from app.models.read_models import PilotRequestReadModel, TalentProfileReadModel
 from app.schemas.curation import (
     PilotRecommendationsOut,
@@ -15,10 +16,6 @@ from app.services.scoring import (
     compute_target_hourly_rate,
     rank_candidates,
 )
-
-
-class PilotNotFoundError(Exception):
-    """Raised when a requested pilot_id does not exist in pilot_requests."""
 
 
 async def get_pilot_recommendations(

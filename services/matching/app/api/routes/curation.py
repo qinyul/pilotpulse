@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_db
+from app.core.exceptions import PilotNotFoundError
 from app.core.security import CurrentUser, require_roles
 from app.models.read_models import PilotRequestReadModel, TalentProfileReadModel
 from app.schemas.curation import (
@@ -12,7 +13,7 @@ from app.schemas.curation import (
     TalentListOut,
     TalentProfileOut,
 )
-from app.services.matching_service import PilotNotFoundError, get_pilot_recommendations
+from app.services.matching_service import get_pilot_recommendations
 from app.services.scoring import DEFAULT_TOP_K
 
 router = APIRouter(prefix="/api/matching", tags=["Curation (Read-Only)"])

@@ -56,3 +56,10 @@ def test_sla_handles_naive_vs_utc_aware_datetimes() -> None:
     assert snapshot.sla_status == SlaStatus.APPROACHING_BREACH
     assert snapshot.remaining_hours == 6
     assert snapshot.remaining_minutes == 30
+
+
+def test_cancelled_without_deadline_returns_completed() -> None:
+    now = datetime(2026, 12, 11, 12, 0, 0, tzinfo=timezone.utc)
+    snapshot = compute_sla_snapshot("CANCELLED", None, now=now)
+    assert snapshot.sla_status == SlaStatus.COMPLETED
+    assert snapshot.remaining_seconds == 0

@@ -1,7 +1,10 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict
+
+from app.services.sla import SlaStatus
 
 
 class HealthResponse(BaseModel):
@@ -78,10 +81,10 @@ class PilotRecommendationsOut(BaseModel):
 class PilotSlaOut(BaseModel):
     pilot_id: UUID
     pilot_status: str
-    sla_status: str
+    sla_status: SlaStatus
     curation_deadline_at: datetime | None = None
     remaining_hours: int
     remaining_minutes: int
     remaining_seconds: int
-    source: str
+    source: Literal["redis_cache", "postgres_fallback"]
     checked_at: datetime
