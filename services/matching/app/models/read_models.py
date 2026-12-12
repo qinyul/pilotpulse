@@ -1,11 +1,20 @@
 from datetime import datetime
 from decimal import Decimal
+from enum import StrEnum
 from uuid import UUID
-from sqlalchemy import Boolean, DateTime, Integer, Numeric, Text
+from sqlalchemy import Boolean, DateTime, Enum as SAEnum, Integer, Numeric, Text
 from sqlalchemy.dialects.postgresql import ARRAY, UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
+
+
+class PilotStatus(StrEnum):
+    DRAFT = "DRAFT"
+    CURATING = "CURATING"
+    ACTIVE_PILOT = "ACTIVE_PILOT"
+    COMPLETED = "COMPLETED"
+    CANCELLED = "CANCELLED"
 
 
 class PilotRequestReadModel(Base):
@@ -23,7 +32,9 @@ class PilotRequestReadModel(Base):
     duration_weeks: Mapped[int | None] = mapped_column(Integer, nullable=True)
     budget_usd_cap: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     target_start_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    status: Mapped[str] = mapped_column(Text)
+    status: Mapped[PilotStatus] = mapped_column(
+        SAEnum(PilotStatus, name="PilotStatus", native_enum=True, create_type=False)
+    )
     curation_deadline_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
+from app.models.read_models import PilotRequestReadModel, PilotStatus
 from app.services.sla import SlaStatus, compute_sla_snapshot
 
 
@@ -68,3 +69,9 @@ def test_cancelled_returns_cancelled_with_or_without_deadline() -> None:
     with_deadline = compute_sla_snapshot("CANCELLED", now + timedelta(hours=20), now=now)
     assert with_deadline.sla_status == SlaStatus.CANCELLED
     assert with_deadline.remaining_seconds == 0
+
+
+def test_pilot_request_read_model_uses_strict_pilot_status_enum_with_cancelled() -> None:
+    col_type = PilotRequestReadModel.__table__.c.status.type
+    assert col_type.enum_class is PilotStatus
+    assert "CANCELLED" in col_type.enums

@@ -4,6 +4,7 @@ from typing import Literal
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
+from app.models.read_models import PilotStatus
 from app.services.sla import SlaStatus
 
 
@@ -28,7 +29,7 @@ class PilotSpecOut(BaseModel):
     duration_weeks: int | None = None
     budget_usd_cap: Decimal | None = None
     target_start_date: datetime | None = None
-    status: str
+    status: PilotStatus
     curation_deadline_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
