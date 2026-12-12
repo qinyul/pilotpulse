@@ -1,0 +1,80 @@
+import { PilotStatus, UserRole } from '@prisma/client';
+import { PilotIntakeSchema, ROLES } from '@pilotpulse/shared';
+import { z } from 'zod';
+import { getPilotEventPublisher } from '../lib/events/pilotEvents';
+import { logger } from '../lib/logger';
+import { pilotRepository } from '../repositories/pilotRepository';
+import type { AuthUser } from '../types/auth';
+
+const createPilotRequestSchema = PilotIntakeSchema.extend({
+  description: z.string().trim().min(10).max(5000).default('Pilot request submitted via intake.'),
+});
+
+export const pilotService = {
+  async listPilotsForUser(user: AuthUser) {
+    // Layer 1 (Application Guard): explicit tenant & role scoping independent of DB RLS
+    const where =
+      user.role === (ROLES.CLIENT as UserRole)
+        ? { organizationId: user.organizationId ?? '__none__' }
+        : user.role === (ROLES.TALENT as UserRole)
+          ? {
+              status: {
+                in: [PilotStatus.CURATING, PilotStatus.ACTIVE_PILOT],
+              },
+            }
+          : {};
+
+    return pilotRepository.findManyByFilter(user.supabaseUserId, where);
+  },
+
+  async createPilotForUser(user: AuthUser, rawBody: unknown) {
+    const organizationId = user.organizationId!;
+    const payload = createPilotRequestSchema.parse(rawBody);
+    const budgetHours = Math.round(payload.budget_hours_cap);
+
+    const pilot = await pilotRepository.createWithAudit(
+      user.supabaseUserId,
+      {
+        organizationId,
+        createdById: user.sub,
+        title: payload.title,
+        description: payload.description,
+        requiredSkills: payload.required_skills,
+        budgetHours,
+        durationWeeks: payload.duration_weeks,
+        budgetUsdCap: payload.budget_usd_cap,
+        targetStartDate: new Date(payload.target_start_date),
+        status: PilotStatus.DRAFT,
+        curationDeadlineAt: null,
+      },
+      {
+        actorId: user.sub,
+        status: PilotStatus.DRAFT,
+        budgetHours,
+        durationWeeks: payload.duration_weeks,
+        budgetUsdCap: payload.budget_usd_cap,
+        targetStartDate: payload.target_start_date,
+      },
+    );
+
+    // Emit pilot.created non-blockingly AFTER the DB transaction commits
+    void getPilotEventPublisher()
+      .publishPilotCreated({
+        pilotId: pilot.id,
+        organizationId,
+        createdByUserId: user.sub,
+        title: pilot.title,
+        status: 'DRAFT',
+        durationWeeks: payload.duration_weeks,
+        budgetHoursCap: pilot.budgetHours,
+        budgetUsdCap: payload.budget_usd_cap,
+        requiredSkills: payload.required_skills,
+        targetStartDate: payload.target_start_date,
+      })
+      .catch((err) => {
+        logger.error({ err, pilotId: pilot.id }, 'Unhandled error publishing pilot.created');
+      });
+
+    return pilot;
+  },
+};

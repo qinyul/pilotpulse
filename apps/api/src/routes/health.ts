@@ -1,20 +1,13 @@
-import { Router, Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
+import { Router, Request, Response, NextFunction } from 'express';
+import { healthService } from '../services/healthService';
 
 export const healthRouter = Router();
 
-healthRouter.get('/', async (_req: Request, res: Response) => {
-  let database = 'ok';
+healthRouter.get('/', async (_req: Request, res: Response, next: NextFunction) => {
   try {
-    await prisma.$queryRaw`SELECT 1`;
-  } catch {
-    database = 'unavailable';
+    const status = await healthService.getHealthStatus();
+    res.status(200).json(status);
+  } catch (err) {
+    next(err);
   }
-
-  res.status(200).json({
-    status: 'ok',
-    service: 'pilotpulse-api',
-    database,
-    timestamp: new Date().toISOString(),
-  });
 });
