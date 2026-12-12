@@ -23,9 +23,7 @@ async def test_recommendations_requires_auth_and_admin_role(client: AsyncClient)
 async def test_recommendations_returns_404_for_missing_pilot(
     client: AsyncClient, mock_db_session: AsyncMock
 ) -> None:
-    pilot_result = MagicMock()
-    pilot_result.scalar_one_or_none.return_value = None
-    mock_db_session.execute.return_value = pilot_result
+    mock_db_session.get.return_value = None
 
     token = make_test_jwt(role="ADMIN")
     res = await client.get(
@@ -62,15 +60,14 @@ async def test_recommendations_returns_top_5_ranked_candidates_with_breakdown(
         for i in range(1, 7)
     ]
 
-    pilot_result = MagicMock()
-    pilot_result.scalar_one_or_none.return_value = fake_pilot
+    mock_db_session.get.return_value = fake_pilot
 
     talents_scalars = MagicMock()
     talents_scalars.all.return_value = fake_talents
     talents_result = MagicMock()
     talents_result.scalars.return_value = talents_scalars
 
-    mock_db_session.execute.side_effect = [pilot_result, talents_result]
+    mock_db_session.execute.return_value = talents_result
 
     token = make_test_jwt(role="ADMIN")
     res = await client.get(

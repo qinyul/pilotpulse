@@ -2,18 +2,13 @@ from datetime import datetime, timezone
 from typing import Literal
 from uuid import UUID
 from redis.asyncio import Redis
-from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.exceptions import PilotNotFoundError
-from app.models.read_models import PilotRequestReadModel
+from app.repositories import pilot_repository, sla_cache_repository
 from app.schemas.curation import PilotSlaOut
-from app.services.sla import (
-    SLA_TTL_SECONDS,
-    build_sla_redis_key,
-    compute_sla_snapshot,
-)
+from app.services.sla import SLA_TTL_SECONDS, compute_sla_snapshot
 
 
 async def cache_pilot_sla(
@@ -23,33 +18,22 @@ async def cache_pilot_sla(
     now: datetime | None = None,
 ) -> bool:
     """Store ISO-8601 curation_deadline_at in Redis with TTL matching remaining seconds."""
-    if redis is None:
-        return False
-
     snapshot = compute_sla_snapshot("CURATING", curation_deadline_at, now=now)
     if snapshot.remaining_seconds <= 0 or snapshot.curation_deadline_at is None:
         return False
 
     ttl = min(snapshot.remaining_seconds, SLA_TTL_SECONDS)
-    try:
-        await redis.set(
-            build_sla_redis_key(pilot_id),
-            snapshot.curation_deadline_at.isoformat(),
-            ex=ttl,
-        )
-        return True
-    except RedisError:
-        return False
+    return await sla_cache_repository.set_deadline(
+        redis=redis,
+        pilot_id=pilot_id,
+        deadline=snapshot.curation_deadline_at,
+        ttl_seconds=ttl,
+    )
 
 
 async def clear_pilot_sla(redis: Redis | None, pilot_id: UUID) -> None:
     """Best-effort removal of a pilot's SLA Redis key when it leaves CURATING."""
-    if redis is None:
-        return
-    try:
-        await redis.delete(build_sla_redis_key(pilot_id))
-    except RedisError:
-        return
+    await sla_cache_repository.delete_deadline(redis=redis, pilot_id=pilot_id)
 
 
 async def get_pilot_sla(
@@ -65,7 +49,7 @@ async def get_pilot_sla(
     (PP-115/PP-116) is not yet wired, with Redis serving as the active
     `CURATING` TTL cache.
     """
-    pilot = await db.get(PilotRequestReadModel, pilot_id)
+    pilot = await pilot_repository.get_by_id(db, pilot_id)
     if pilot is None:
         raise PilotNotFoundError(f"Pilot request {pilot_id} not found")
 
@@ -92,14 +76,7 @@ async def get_pilot_sla(
             checked_at=snapshot.checked_at,
         )
 
-    cached_deadline: datetime | None = None
-    if redis is not None:
-        try:
-            raw_cached = await redis.get(build_sla_redis_key(pilot_id))
-            if raw_cached:
-                cached_deadline = datetime.fromisoformat(raw_cached)
-        except (RedisError, ValueError):
-            cached_deadline = None
+    cached_deadline = await sla_cache_repository.get_deadline(redis=redis, pilot_id=pilot_id)
 
     source: Literal["redis_cache", "postgres_fallback"]
     if cached_deadline is not None:

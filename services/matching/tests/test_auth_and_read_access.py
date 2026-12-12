@@ -48,9 +48,7 @@ async def test_pentest_idor_blocks_client_and_talent_roles_with_403(
 async def test_get_pilot_spec_returns_404_when_not_found(
     client: AsyncClient, mock_db_session: AsyncMock
 ) -> None:
-    result_mock = MagicMock()
-    result_mock.scalar_one_or_none.return_value = None
-    mock_db_session.execute.return_value = result_mock
+    mock_db_session.get.return_value = None
 
     token = make_test_jwt(role="ADMIN")
     res = await client.get(
@@ -83,9 +81,7 @@ async def test_get_pilot_spec_with_valid_admin_jwt(
         updated_at=now,
     )
 
-    result_mock = MagicMock()
-    result_mock.scalar_one_or_none.return_value = fake_pilot
-    mock_db_session.execute.return_value = result_mock
+    mock_db_session.get.return_value = fake_pilot
 
     token = make_test_jwt(role="ADMIN")
     res = await client.get(

@@ -1,9 +1,8 @@
 from uuid import UUID
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import PilotNotFoundError
-from app.models.read_models import PilotRequestReadModel, TalentProfileReadModel
+from app.repositories import pilot_repository, talent_repository
 from app.schemas.curation import (
     PilotRecommendationsOut,
     ScoreBreakdownOut,
@@ -23,17 +22,11 @@ async def get_pilot_recommendations(
     pilot_id: UUID,
     top_k: int = DEFAULT_TOP_K,
 ) -> PilotRecommendationsOut:
-    pilot_result = await db.execute(
-        select(PilotRequestReadModel).where(PilotRequestReadModel.id == pilot_id)
-    )
-    pilot = pilot_result.scalar_one_or_none()
+    pilot = await pilot_repository.get_by_id(db, pilot_id)
     if pilot is None:
         raise PilotNotFoundError(f"Pilot request {pilot_id} not found")
 
-    talents_result = await db.execute(
-        select(TalentProfileReadModel).where(TalentProfileReadModel.is_available.is_(True))
-    )
-    talent_rows = talents_result.scalars().all()
+    talent_rows = await talent_repository.list_available(db)
 
     brief = PilotBriefInput(
         pilot_id=pilot.id,
