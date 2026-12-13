@@ -1,9 +1,12 @@
 from collections.abc import AsyncGenerator
 from datetime import datetime, timedelta, timezone
+import os
 from unittest.mock import AsyncMock
 import jwt
 import pytest
 from httpx import ASGITransport, AsyncClient
+
+os.environ.setdefault("SLA_ALERT_WORKER_ENABLED", "false")
 
 from app.core.config import get_settings
 from app.core.db import get_db

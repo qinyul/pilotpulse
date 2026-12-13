@@ -8,11 +8,14 @@ from app.api.routes.sla import router as sla_router
 from app.core.config import get_settings
 from app.core.db import dispose_engine
 from app.core.redis import close_redis
+from app.core.scheduler import start_scheduler, stop_scheduler
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    start_scheduler()
     yield
+    stop_scheduler()
     await close_redis()
     await dispose_engine()
 

@@ -23,6 +23,7 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str = "postgresql://pilotpulse:pilotpulse_dev_password@localhost:5432/pilotpulse"
     DATABASE_REPLICA_URL: str | None = None
+    DATABASE_WRITE_URL: str | None = None
     DB_POOL_SIZE: int = 5
     DB_MAX_OVERFLOW: int = 10
 
@@ -33,6 +34,13 @@ class Settings(BaseSettings):
 
     REDIS_URL: str = "redis://localhost:6379/0"
     SLA_APPROACHING_THRESHOLD_HOURS: int = 12
+    SLA_ALERT_WORKER_ENABLED: bool = True
+    SLA_ALERT_POLL_INTERVAL_MINUTES: int = 15
+    SLA_ALERT_THRESHOLDS_HOURS: tuple[int, ...] = (24, 12, 2)
+    SLACK_WEBHOOK_URL: str | None = None
+    OPS_ALERT_EMAIL: str | None = None
+    RESEND_API_KEY: str | None = None
+    RESEND_FROM_EMAIL: str = "alerts@pilotpulse.dev"
 
     @model_validator(mode="after")
     def validate_production_secrets(self) -> "Settings":
@@ -43,6 +51,11 @@ class Settings(BaseSettings):
     @property
     def replica_dsn(self) -> str:
         raw = self.DATABASE_REPLICA_URL or self.DATABASE_URL
+        return normalize_asyncpg_url(raw)
+
+    @property
+    def write_dsn(self) -> str:
+        raw = self.DATABASE_WRITE_URL or self.DATABASE_URL
         return normalize_asyncpg_url(raw)
 
 
