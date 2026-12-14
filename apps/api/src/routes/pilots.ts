@@ -18,7 +18,7 @@ pilotsRouter.get(
   requirePermission('pilots.read'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const pilots = await pilotService.listPilotsForUser(req.user!);
+      const pilots = await pilotService.listPilotsForUser(req.user!, req.query.status);
       res.status(200).json({ data: pilots });
     } catch (err) {
       next(err);
@@ -35,6 +35,23 @@ pilotsRouter.post(
     try {
       const pilot = await pilotService.createPilotForUser(req.user!, req.body);
       res.status(201).json({ data: pilot });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+pilotsRouter.post(
+  '/:id/assign',
+  requireRole(ROLES.ADMIN as UserRole),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await pilotService.assignTalentForAdmin(
+        req.user!,
+        String(req.params.id),
+        req.body,
+      );
+      res.status(200).json({ data: result });
     } catch (err) {
       next(err);
     }

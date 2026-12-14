@@ -10,19 +10,38 @@ const createPilotRequestSchema = PilotIntakeSchema.extend({
   description: z.string().trim().min(10).max(5000).default('Pilot request submitted via intake.'),
 });
 
+const assignTalentSchema = z.object({
+  talentId: z.string().uuid('talentId must be a valid UUID'),
+  matchScore: z.number().min(0).max(1).default(0),
+});
+
+const pilotIdParamSchema = z.string().uuid('pilotId must be a valid UUID');
+
+const ALLOWED_PILOT_STATUSES = new Set<string>(Object.values(PilotStatus));
+
 export const pilotService = {
-  async listPilotsForUser(user: AuthUser) {
+  async listPilotsForUser(user: AuthUser, statusQuery?: unknown) {
+    const requestedStatus =
+      typeof statusQuery === 'string' && ALLOWED_PILOT_STATUSES.has(statusQuery)
+        ? (statusQuery as PilotStatus)
+        : undefined;
+
     // Layer 1 (Application Guard): explicit tenant & role scoping independent of DB RLS
     const where =
       user.role === (ROLES.CLIENT as UserRole)
-        ? { organizationId: user.organizationId ?? '__none__' }
+        ? {
+            organizationId: user.organizationId ?? '__none__',
+            ...(requestedStatus ? { status: requestedStatus } : {}),
+          }
         : user.role === (ROLES.TALENT as UserRole)
           ? {
               status: {
                 in: [PilotStatus.CURATING, PilotStatus.ACTIVE_PILOT],
               },
             }
-          : {};
+          : requestedStatus
+            ? { status: requestedStatus }
+            : {};
 
     return pilotRepository.findManyByFilter(user.supabaseUserId, where);
   },
@@ -76,5 +95,17 @@ export const pilotService = {
       });
 
     return pilot;
+  },
+
+  async assignTalentForAdmin(user: AuthUser, rawPilotId: string, rawBody: unknown) {
+    const pilotId = pilotIdParamSchema.parse(rawPilotId);
+    const { talentId, matchScore } = assignTalentSchema.parse(rawBody);
+
+    return pilotRepository.assignTalentAtomic(user.supabaseUserId, {
+      pilotId,
+      talentProfileId: talentId,
+      matchScore,
+      actorId: user.sub,
+    });
   },
 };

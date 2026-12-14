@@ -74,6 +74,9 @@ PilotPulse enforces role-based access control and multi-tenant isolation across 
   - Role-protected dashboards: `/dashboard/client` (`CLIENT`), `/dashboard/talent` (`TALENT`), and `/dashboard/admin` (`ADMIN`). Unauthenticated visitors are redirected to `/login?returnTo=...`, and authenticated users visiting another role's portal are redirected to their own role dashboard.
 - **Client Pilot Intake & Live Calculator (`PP-109`):**
   - `/dashboard/client` renders `PilotIntakeForm` backed by React Hook Form + `zodResolver(PilotIntakeSchema)` from `@pilotpulse/shared` and a pure live budget/hours calculator (`apps/web/src/lib/pilot-calculator.ts`) computing weekly hours, effective hourly rate, weekly USD burn, and actionable threshold warnings.
+- **Admin Pilot Curation Workbench (`PP-115`):**
+  - `/dashboard/admin` is double-protected by Edge Middleware (`src/lib/supabase/middleware.ts`) and a Server Component layout guard (`src/app/dashboard/admin/layout.tsx` using `requireRoleSession(ROLES.ADMIN)`).
+  - Encapsulated in `apps/web/src/features/admin-curation/`, it displays `CURATING` pilots sorted by 48-hour SLA urgency (`NEXT_PUBLIC_MATCHING_API_URL`), loads top 5 weighted talent recommendations, and supports one-click talent assignment (`POST /api/pilots/:id/assign` transitioning `CURATING` → `ACTIVE_PILOT`).
 
 ## Quick Start (Docker)
 

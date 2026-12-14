@@ -35,6 +35,8 @@ export const SHARED_CONSTANTS = {
     "pilots": {
       "base": "/api/pilots",
       "by_id": "/api/pilots/:id",
+      "assign": "/api/pilots/:id/assign",
+      "sla": "/api/pilots/:id/sla",
       "assignments": "/api/pilots/:id/assignments",
       "milestones": "/api/pilots/:id/milestones"
     },
@@ -42,7 +44,8 @@ export const SHARED_CONSTANTS = {
       "me": "/api/users/me"
     },
     "matching": {
-      "rank": "/api/matching/rank"
+      "rank": "/api/matching/rank",
+      "recommendations": "/api/matching/pilot/:id/recommendations"
     }
   }
 } as const;
