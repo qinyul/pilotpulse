@@ -1,6 +1,7 @@
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 import logging
+from uuid import UUID
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,6 +20,20 @@ logger = logging.getLogger(__name__)
 
 SlackSender = Callable[[str | None, SlaAlertPayload], Awaitable[bool]]
 EmailSender = Callable[[Settings, SlaAlertPayload], Awaitable[bool]]
+
+
+def _resolve_status_str(status: object) -> str:
+    return status.value if hasattr(status, "value") else str(status)
+
+
+def _resolve_actor_id(cfg: Settings, fallback_user_id: UUID) -> UUID:
+    if cfg.SYSTEM_ACTOR_USER_ID:
+        return UUID(cfg.SYSTEM_ACTOR_USER_ID)
+    return fallback_user_id
+
+
+def _has_configured_channel(cfg: Settings) -> bool:
+    return bool(cfg.SLACK_WEBHOOK_URL or (cfg.RESEND_API_KEY and cfg.OPS_ALERT_EMAIL))
 
 
 async def run_sla_alert_check(
@@ -45,7 +60,7 @@ async def run_sla_alert_check(
         checked += 1
         try:
             snapshot = compute_sla_snapshot(
-                pilot_status=str(pilot.status),
+                pilot_status=_resolve_status_str(pilot.status),
                 curation_deadline_at=pilot.curation_deadline_at,
                 now=now_utc,
                 warning_threshold_hours=cfg.SLA_APPROACHING_THRESHOLD_HOURS,
@@ -102,10 +117,20 @@ async def run_sla_alert_check(
                 logger.exception("Email notifier raised unexpectedly for pilot %s", pilot.id)
                 email_sent = False
 
+            if not slack_sent and not email_sent:
+                if claimed is True and _has_configured_channel(cfg):
+                    await sla_cache_repository.release_alert_dedupe_lock(
+                        redis=redis,
+                        pilot_id=pilot.id,
+                        threshold_hours=threshold,
+                    )
+                errors += 1
+                continue
+
             await audit_repository.log_sla_warning_audit(
                 write_db,
                 pilot_id=pilot.id,
-                actor_id=pilot.created_by_id,
+                actor_id=_resolve_actor_id(cfg, pilot.created_by_id),
                 threshold_hours=threshold,
                 remaining_seconds=snapshot.remaining_seconds,
                 curation_deadline_at=snapshot.curation_deadline_at,
@@ -114,6 +139,7 @@ async def run_sla_alert_check(
             )
             alerts_sent += 1
         except Exception:
+            await write_db.rollback()
             errors += 1
             logger.exception("Error processing SLA alert check for pilot %s", pilot.id)
 

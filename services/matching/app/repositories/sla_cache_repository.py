@@ -75,3 +75,17 @@ async def acquire_alert_dedupe_lock(
         return bool(claimed)
     except RedisError:
         return None
+
+
+async def release_alert_dedupe_lock(
+    redis: Redis | None,
+    pilot_id: UUID,
+    threshold_hours: int,
+) -> None:
+    """Release a claimed dedupe key if all configured notification channels failed."""
+    if redis is None:
+        return
+    try:
+        await redis.delete(build_sla_alert_dedupe_key(pilot_id, threshold_hours))
+    except RedisError:
+        return

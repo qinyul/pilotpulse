@@ -61,6 +61,7 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-pilotpulse}:${POSTGRES_PASSWORD:-pilotpulse_dev_password}@postgres:5432/${POSTGRES_DB:-pilotpulse}
       DATABASE_REPLICA_URL: ${DATABASE_REPLICA_URL:-postgresql://${POSTGRES_USER:-pilotpulse}:${POSTGRES_PASSWORD:-pilotpulse_dev_password}@postgres:5432/${POSTGRES_DB:-pilotpulse}}
+      DATABASE_WRITE_URL: ${DATABASE_WRITE_URL:-postgresql://${POSTGRES_USER:-pilotpulse}:${POSTGRES_PASSWORD:-pilotpulse_dev_password}@postgres:5432/${POSTGRES_DB:-pilotpulse}}
       APP_ENV: ${APP_ENV:-production}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
@@ -68,9 +69,12 @@ services:
       SUPABASE_JWT_SECRET: ${SUPABASE_JWT_SECRET:-your-supabase-jwt-secret}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       SLA_ALERT_WORKER_ENABLED: ${SLA_ALERT_WORKER_ENABLED:-true}
+      SLA_ALERT_POLL_INTERVAL_MINUTES: ${SLA_ALERT_POLL_INTERVAL_MINUTES:-15}
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
       OPS_ALERT_EMAIL: ${OPS_ALERT_EMAIL:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-alerts@pilotpulse.dev}
+      SYSTEM_ACTOR_USER_ID: ${SYSTEM_ACTOR_USER_ID:-}
     ports:
       - "8000:8000"
     healthcheck:

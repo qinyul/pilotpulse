@@ -12,9 +12,11 @@ async def get_by_id(db: AsyncSession, pilot_id: UUID) -> PilotRequestReadModel |
 
 async def list_open_curating_pilots(db: AsyncSession) -> Sequence[PilotRequestReadModel]:
     result = await db.execute(
-        select(PilotRequestReadModel).where(
+        select(PilotRequestReadModel)
+        .where(
             PilotRequestReadModel.status == PilotStatus.CURATING,
             PilotRequestReadModel.curation_deadline_at.is_not(None),
         )
+        .order_by(PilotRequestReadModel.curation_deadline_at.asc())
     )
     return result.scalars().all()

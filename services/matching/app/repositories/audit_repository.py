@@ -21,14 +21,14 @@ async def has_sla_warning_been_logged(
             WHERE entity_type = 'PilotRequest'
               AND entity_id = :pilot_id
               AND action = :action
-              AND (metadata ->> 'threshold_hours')::int = :threshold_hours
+              AND metadata ->> 'threshold_hours' = :threshold_hours
             LIMIT 1
             """
         ),
         {
             "pilot_id": str(pilot_id),
             "action": SLA_BREACH_WARNING_ACTION,
-            "threshold_hours": threshold_hours,
+            "threshold_hours": str(threshold_hours),
         },
     )
     return result.first() is not None
@@ -47,6 +47,7 @@ async def log_sla_warning_audit(
 ) -> None:
     metadata = json.dumps(
         {
+            "actor_type": "SYSTEM",
             "threshold_hours": threshold_hours,
             "remaining_seconds": remaining_seconds,
             "curation_deadline_at": curation_deadline_at.isoformat(),

@@ -2,6 +2,8 @@ from functools import lru_cache
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.services.sla_alerts import DEFAULT_ALERT_THRESHOLDS_HOURS
+
 
 def normalize_asyncpg_url(url: str) -> str:
     """Ensure PostgreSQL URLs use the SQLAlchemy asyncpg driver."""
@@ -36,11 +38,12 @@ class Settings(BaseSettings):
     SLA_APPROACHING_THRESHOLD_HOURS: int = 12
     SLA_ALERT_WORKER_ENABLED: bool = True
     SLA_ALERT_POLL_INTERVAL_MINUTES: int = 15
-    SLA_ALERT_THRESHOLDS_HOURS: tuple[int, ...] = (24, 12, 2)
+    SLA_ALERT_THRESHOLDS_HOURS: tuple[int, ...] = DEFAULT_ALERT_THRESHOLDS_HOURS
     SLACK_WEBHOOK_URL: str | None = None
     OPS_ALERT_EMAIL: str | None = None
     RESEND_API_KEY: str | None = None
     RESEND_FROM_EMAIL: str = "alerts@pilotpulse.dev"
+    SYSTEM_ACTOR_USER_ID: str | None = None
 
     @model_validator(mode="after")
     def validate_production_secrets(self) -> "Settings":

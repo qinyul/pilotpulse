@@ -1,3 +1,4 @@
+import html
 import logging
 import httpx
 
@@ -10,9 +11,27 @@ RESEND_EMAILS_URL = "https://api.resend.com/emails"
 NOTIFIER_TIMEOUT_SECONDS = 5.0
 
 
+async def _post_json(
+    url: str,
+    *,
+    json_body: dict[str, object],
+    headers: dict[str, str] | None = None,
+    http_client: httpx.AsyncClient | None = None,
+) -> None:
+    if http_client is not None:
+        response = await http_client.post(url, json=json_body, headers=headers)
+        response.raise_for_status()
+        return
+
+    async with httpx.AsyncClient(timeout=NOTIFIER_TIMEOUT_SECONDS) as client:
+        response = await client.post(url, json=json_body, headers=headers)
+        response.raise_for_status()
+
+
 async def send_slack_sla_warning(
     webhook_url: str | None,
     payload: SlaAlertPayload,
+    http_client: httpx.AsyncClient | None = None,
 ) -> bool:
     """Send an async Slack webhook notification for an SLA threshold warning."""
     if not webhook_url:
@@ -23,7 +42,7 @@ async def send_slack_sla_warning(
         )
         return False
 
-    body = {
+    body: dict[str, object] = {
         "text": (
             f":warning: *PilotPulse SLA Warning ({payload.threshold_hours}h threshold)*\n"
             f"• *Pilot:* {payload.pilot_title} (`{payload.pilot_id}`)\n"
@@ -33,9 +52,7 @@ async def send_slack_sla_warning(
     }
 
     try:
-        async with httpx.AsyncClient(timeout=NOTIFIER_TIMEOUT_SECONDS) as client:
-            response = await client.post(webhook_url, json=body)
-            response.raise_for_status()
+        await _post_json(webhook_url, json_body=body, http_client=http_client)
         return True
     except Exception:
         logger.exception(
@@ -49,6 +66,7 @@ async def send_slack_sla_warning(
 async def send_ops_email_sla_warning(
     settings: Settings,
     payload: SlaAlertPayload,
+    http_client: httpx.AsyncClient | None = None,
 ) -> bool:
     """Send an Ops SLA alert email via the Resend REST API."""
     if not settings.RESEND_API_KEY or not settings.OPS_ALERT_EMAIL:
@@ -59,30 +77,30 @@ async def send_ops_email_sla_warning(
         )
         return False
 
+    safe_title = html.escape(payload.pilot_title)
     subject = (
         f"[PilotPulse SLA {payload.threshold_hours}h Warning] "
         f"{payload.pilot_title} ({payload.remaining_hours}h {payload.remaining_minutes}m left)"
     )
-    html = (
+    html_body = (
         f"<h2>PilotPulse 48-Hour Curation SLA Warning ({payload.threshold_hours}h)</h2>"
-        f"<p><strong>Pilot:</strong> {payload.pilot_title} (<code>{payload.pilot_id}</code>)</p>"
+        f"<p><strong>Pilot:</strong> {safe_title} (<code>{payload.pilot_id}</code>)</p>"
         f"<p><strong>Remaining:</strong> {payload.remaining_hours}h {payload.remaining_minutes}m</p>"
         f"<p><strong>Deadline (UTC):</strong> {payload.curation_deadline_at.isoformat()}</p>"
     )
 
     try:
-        async with httpx.AsyncClient(timeout=NOTIFIER_TIMEOUT_SECONDS) as client:
-            response = await client.post(
-                RESEND_EMAILS_URL,
-                headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}"},
-                json={
-                    "from": settings.RESEND_FROM_EMAIL,
-                    "to": [settings.OPS_ALERT_EMAIL],
-                    "subject": subject,
-                    "html": html,
-                },
-            )
-            response.raise_for_status()
+        await _post_json(
+            RESEND_EMAILS_URL,
+            headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}"},
+            json_body={
+                "from": settings.RESEND_FROM_EMAIL,
+                "to": [settings.OPS_ALERT_EMAIL],
+                "subject": subject,
+                "html": html_body,
+            },
+            http_client=http_client,
+        )
         return True
     except Exception:
         logger.exception(

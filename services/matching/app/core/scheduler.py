@@ -27,10 +27,12 @@ def start_scheduler() -> AsyncIOScheduler | None:
         return None
 
     if settings.APP_ENV == "production" and (
-        not settings.SLACK_WEBHOOK_URL or not settings.OPS_ALERT_EMAIL
+        not settings.SLACK_WEBHOOK_URL
+        or not settings.OPS_ALERT_EMAIL
+        or not settings.RESEND_API_KEY
     ):
         logger.warning(
-            "Production SLA alert worker started with missing SLACK_WEBHOOK_URL or OPS_ALERT_EMAIL"
+            "Production SLA alert worker started with missing SLACK_WEBHOOK_URL, OPS_ALERT_EMAIL, or RESEND_API_KEY"
         )
 
     if _scheduler is None:
