@@ -138,7 +138,7 @@ describe("PP-115: Admin curation hardening (status validation, urgency sort, ato
     );
   });
 
-  it("returns 409 INVALID_STATUS_TRANSITION when atomic updateMany matches 0 rows for a non-CURATING pilot", async () => {
+  it("returns 409 with already-assigned message when pilot is already ACTIVE_PILOT", async () => {
     txPilotUpdateManyMock.mockResolvedValue({ count: 0 });
     txPilotFindUniqueMock.mockResolvedValue({
       status: PilotStatus.ACTIVE_PILOT,
@@ -152,6 +152,29 @@ describe("PP-115: Admin curation hardening (status validation, urgency sort, ato
 
     expect(res.status).toBe(409);
     expect(res.body.error?.code).toBe("INVALID_STATUS_TRANSITION");
+    expect(res.body.error?.message).toBe(
+      "Talent has already been assigned to this pilot (possibly by another admin). Please refresh the queue.",
+    );
+    expect(txAssignmentCreateMock).not.toHaveBeenCalled();
+  });
+
+  it("returns 409 with status-specific message when pilot is in another non-CURATING status", async () => {
+    txPilotUpdateManyMock.mockResolvedValue({ count: 0 });
+    txPilotFindUniqueMock.mockResolvedValue({
+      status: PilotStatus.COMPLETED,
+    });
+
+    const app = createApp();
+    const res = await request(app)
+      .post(`/api/pilots/${PILOT_ID}/assign`)
+      .set("Authorization", "Bearer valid-admin-token")
+      .send({ talentId: TALENT_ID, matchScore: 0.92 });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error?.code).toBe("INVALID_STATUS_TRANSITION");
+    expect(res.body.error?.message).toBe(
+      `This pilot can no longer be assigned because its status is already ${PilotStatus.COMPLETED}. Please refresh the queue.`,
+    );
     expect(txAssignmentCreateMock).not.toHaveBeenCalled();
   });
 
