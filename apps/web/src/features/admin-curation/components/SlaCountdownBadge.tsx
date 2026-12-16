@@ -1,6 +1,7 @@
 'use client';
 
-import type { SlaCountdownBadgeProps, SlaStatus } from '../types';
+import type { SlaStatus } from '@pilotpulse/shared';
+import type { SlaCountdownBadgeProps } from '../types';
 
 const STATUS_STYLES: Record<SlaStatus, string> = {
   ON_TRACK: 'bg-emerald-100 text-emerald-800 border-emerald-200',
@@ -34,7 +35,13 @@ export function SlaCountdownBadge({ sla, elapsedSecondsOffset = 0 }: SlaCountdow
   const minutes = Math.floor((adjustedSeconds % 3600) / 60);
 
   const effectiveStatus: SlaStatus =
-    sla.pilot_status === 'CURATING' && adjustedSeconds === 0 ? 'BREACHED' : sla.sla_status;
+    sla.pilot_status === 'CURATING'
+      ? adjustedSeconds === 0
+        ? 'BREACHED'
+        : adjustedSeconds <= 12 * 3600
+          ? 'APPROACHING_BREACH'
+          : sla.sla_status
+      : sla.sla_status;
 
   const tooltip = sla.curation_deadline_at
     ? `Deadline: ${new Date(sla.curation_deadline_at).toLocaleString()} (${sla.curation_deadline_at})`

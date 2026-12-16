@@ -1,7 +1,10 @@
-import { PilotStatus, type Prisma } from '@prisma/client';
-import { withUserRls } from '../lib/prisma';
-import { AppError } from '../middleware/errorHandler';
-import type { PilotAuditRecordData, PilotCreateRecordData } from '../types/pilots';
+import { PilotStatus, type Prisma } from "@prisma/client";
+import { withUserRls } from "../lib/prisma";
+import { AppError } from "../middleware/errorHandler";
+import type {
+  PilotAuditRecordData,
+  PilotCreateRecordData,
+} from "../types/pilots";
 
 export const pilotSelect = {
   id: true,
@@ -35,12 +38,18 @@ export const pilotSelect = {
 } as const;
 
 export const pilotRepository = {
-  async findManyByFilter(supabaseUserId: string, where: Prisma.PilotRequestWhereInput) {
+  async findManyByFilter(
+    supabaseUserId: string,
+    where: Prisma.PilotRequestWhereInput,
+    orderBy:
+      | Prisma.PilotRequestOrderByWithRelationInput
+      | Prisma.PilotRequestOrderByWithRelationInput[] = { createdAt: "desc" },
+  ) {
     return withUserRls(supabaseUserId, (tx) =>
       tx.pilotRequest.findMany({
         where,
         select: pilotSelect,
-        orderBy: { createdAt: 'desc' },
+        orderBy,
       }),
     );
   },
@@ -58,9 +67,9 @@ export const pilotRepository = {
 
       await tx.auditLog.create({
         data: {
-          entityType: 'PilotRequest',
+          entityType: "PilotRequest",
           entityId: created.id,
-          action: 'PILOT_CREATED',
+          action: "PILOT_CREATED",
           actorId: audit.actorId,
           metadata: {
             status: audit.status,
@@ -86,22 +95,26 @@ export const pilotRepository = {
     },
   ) {
     return withUserRls(supabaseUserId, async (tx) => {
-      const pilot = await tx.pilotRequest.findUnique({
-        where: { id: params.pilotId },
-        select: { id: true, status: true, curationDeadlineAt: true },
+      // Allow BREACHED pilots (past curationDeadlineAt) as long as status is still CURATING
+      const transition = await tx.pilotRequest.updateMany({
+        where: { id: params.pilotId, status: PilotStatus.CURATING },
+        data: { status: PilotStatus.ACTIVE_PILOT },
       });
 
-      if (!pilot) {
-        throw new AppError(404, 'NOT_FOUND', 'Pilot request not found');
-      }
+      if (transition.count === 0) {
+        const existing = await tx.pilotRequest.findUnique({
+          where: { id: params.pilotId },
+          select: { status: true },
+        });
+        if (!existing) {
+          throw new AppError(404, "NOT_FOUND", "Pilot request not found");
+        }
+        const message =
+          existing.status === PilotStatus.ACTIVE_PILOT
+            ? "Talent has already been assigned to this pilot (possibly by another admin). Please refresh the queue."
+            : `This pilot can no longer be assigned because its status is already ${existing.status}. Please refresh the queue.`;
 
-      // Allow BREACHED pilots (past curationDeadlineAt) as long as status is still CURATING
-      if (pilot.status !== PilotStatus.CURATING) {
-        throw new AppError(
-          409,
-          'INVALID_STATUS_TRANSITION',
-          `Pilot must be in CURATING status to assign talent (current: ${pilot.status})`,
-        );
+        throw new AppError(409, "INVALID_STATUS_TRANSITION", message);
       }
 
       const talent = await tx.talentProfile.findUnique({
@@ -110,7 +123,7 @@ export const pilotRepository = {
       });
 
       if (!talent) {
-        throw new AppError(404, 'NOT_FOUND', 'Talent profile not found');
+        throw new AppError(404, "NOT_FOUND", "Talent profile not found");
       }
 
       const assignment = await tx.pilotAssignment.create({
@@ -128,17 +141,16 @@ export const pilotRepository = {
         },
       });
 
-      const updatedPilot = await tx.pilotRequest.update({
+      const updatedPilot = await tx.pilotRequest.findUniqueOrThrow({
         where: { id: params.pilotId },
-        data: { status: PilotStatus.ACTIVE_PILOT },
         select: pilotSelect,
       });
 
       await tx.auditLog.create({
         data: {
-          entityType: 'PilotRequest',
+          entityType: "PilotRequest",
           entityId: params.pilotId,
-          action: 'TALENT_ASSIGNED',
+          action: "TALENT_ASSIGNED",
           actorId: params.actorId,
           metadata: {
             assignmentId: assignment.id,

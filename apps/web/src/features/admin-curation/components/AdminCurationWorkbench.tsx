@@ -1,14 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { FRONTEND_ROUTES, type TalentRecommendation } from '@pilotpulse/shared';
 import { getCurrentSession } from '@/lib/auth';
 import {
+  UnauthorizedError,
   assignTalentToPilot,
   fetchCuratingPilots,
   fetchPilotRecommendations,
   fetchPilotSla,
 } from '../api';
-import type { PilotQueueItem, TalentRecommendation } from '../types';
+import type { PilotQueueItem } from '../types';
 import { CuratingPilotQueue } from './CuratingPilotQueue';
 import { SlaCountdownBadge } from './SlaCountdownBadge';
 import { TalentRecommendationList } from './TalentRecommendationList';
@@ -16,6 +19,8 @@ import { TalentRecommendationList } from './TalentRecommendationList';
 const TICK_INTERVAL_MS = 60_000;
 
 export function AdminCurationWorkbench() {
+  const router = useRouter();
+  const pathname = usePathname();
   const [queueItems, setQueueItems] = useState<PilotQueueItem[]>([]);
   const [selectedPilotId, setSelectedPilotId] = useState<string | null>(null);
   const [queueLoading, setQueueLoading] = useState(true);
@@ -32,19 +37,33 @@ export function AdminCurationWorkbench() {
   );
   const [elapsedSecondsOffset, setElapsedSecondsOffset] = useState(0);
 
+  const redirectToLogin = useCallback(() => {
+    router.replace(`${FRONTEND_ROUTES.public.login}?returnTo=${encodeURIComponent(pathname)}`);
+  }, [pathname, router]);
+
   const loadQueue = useCallback(async () => {
     setQueueLoading(true);
     setQueueError(null);
     try {
       const session = await getCurrentSession();
       if (!session?.access_token) {
-        throw new Error('Your session has expired. Please sign in again.');
+        redirectToLogin();
+        return;
       }
 
       const pilots = await fetchCuratingPilots(session.access_token);
       const slaResults = await Promise.allSettled(
         pilots.map((pilot) => fetchPilotSla(session.access_token, pilot.id)),
       );
+
+      if (
+        slaResults.some(
+          (res) => res.status === 'rejected' && res.reason instanceof UnauthorizedError,
+        )
+      ) {
+        redirectToLogin();
+        return;
+      }
 
       const items: PilotQueueItem[] = pilots.map((pilot, idx) => {
         const res = slaResults[idx];
@@ -61,11 +80,15 @@ export function AdminCurationWorkbench() {
         return items[0]?.pilot.id ?? null;
       });
     } catch (err) {
+      if (err instanceof UnauthorizedError) {
+        redirectToLogin();
+        return;
+      }
       setQueueError(err instanceof Error ? err.message : 'Failed to load curation queue.');
     } finally {
       setQueueLoading(false);
     }
-  }, []);
+  }, [redirectToLogin]);
 
   useEffect(() => {
     void loadQueue();
@@ -93,7 +116,8 @@ export function AdminCurationWorkbench() {
       try {
         const session = await getCurrentSession();
         if (!session?.access_token) {
-          throw new Error('Your session has expired. Please sign in again.');
+          redirectToLogin();
+          return;
         }
 
         const res = await fetchPilotRecommendations(session.access_token, pilotId);
@@ -102,6 +126,10 @@ export function AdminCurationWorkbench() {
           setTargetHourlyRate(res.target_hourly_rate);
         }
       } catch (err) {
+        if (err instanceof UnauthorizedError) {
+          redirectToLogin();
+          return;
+        }
         if (!cancelled) {
           setRecsError(
             err instanceof Error ? err.message : 'Failed to load talent recommendations.',
@@ -119,7 +147,7 @@ export function AdminCurationWorkbench() {
     return () => {
       cancelled = true;
     };
-  }, [selectedPilotId]);
+  }, [selectedPilotId, redirectToLogin]);
 
   const selectedItem = queueItems.find((item) => item.pilot.id === selectedPilotId) ?? null;
 
@@ -131,23 +159,26 @@ export function AdminCurationWorkbench() {
     try {
       const session = await getCurrentSession();
       if (!session?.access_token) {
-        throw new Error('Your session has expired. Please sign in again.');
+        redirectToLogin();
+        return;
       }
 
       await assignTalentToPilot(session.access_token, selectedItem.pilot.id, talentId, matchScore);
 
       const assignedTitle = selectedItem.pilot.title;
-      setQueueItems((prev) => {
-        const remaining = prev.filter((item) => item.pilot.id !== selectedItem.pilot.id);
-        setSelectedPilotId(remaining[0]?.pilot.id ?? null);
-        return remaining;
-      });
+      const remaining = queueItems.filter((item) => item.pilot.id !== selectedItem.pilot.id);
+      setQueueItems(remaining);
+      setSelectedPilotId(remaining[0]?.pilot.id ?? null);
 
       setFeedback({
         type: 'success',
         message: `Assigned talent to "${assignedTitle}" and transitioned pilot to ACTIVE_PILOT.`,
       });
     } catch (err) {
+      if (err instanceof UnauthorizedError) {
+        redirectToLogin();
+        return;
+      }
       setFeedback({
         type: 'error',
         message: err instanceof Error ? err.message : 'Failed to assign talent.',

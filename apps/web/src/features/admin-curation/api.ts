@@ -1,11 +1,21 @@
-import { API_ENDPOINTS, buildApiPath } from '@pilotpulse/shared';
+import {
+  API_ENDPOINTS,
+  buildApiPath,
+  type AssignTalentResponse,
+  type CuratingPilot,
+  type PilotRecommendationsResponse,
+  type PilotSlaSnapshot,
+} from '@pilotpulse/shared';
 import { API_BASE_URL, MATCHING_API_BASE_URL } from '@/lib/config';
-import type {
-  AssignTalentResponse,
-  CuratingPilot,
-  PilotRecommendationsResponse,
-  PilotSlaSnapshot,
-} from './types';
+
+export class UnauthorizedError extends Error {
+  readonly status = 401;
+
+  constructor(message = 'Your session has expired. Please sign in again.') {
+    super(message);
+    this.name = 'UnauthorizedError';
+  }
+}
 
 async function authorizedJson<T>(url: string, token: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
@@ -19,6 +29,15 @@ async function authorizedJson<T>(url: string, token: string, init?: RequestInit)
   });
 
   const payload = await response.json().catch(() => null);
+  if (response.status === 401) {
+    const message =
+      payload?.error?.message ??
+      payload?.detail ??
+      payload?.message ??
+      'Your session has expired. Please sign in again.';
+    throw new UnauthorizedError(message);
+  }
+
   if (!response.ok) {
     const message =
       payload?.error?.message ??
@@ -34,7 +53,7 @@ async function authorizedJson<T>(url: string, token: string, init?: RequestInit)
 export async function fetchCuratingPilots(token: string): Promise<CuratingPilot[]> {
   const url = `${API_BASE_URL}${API_ENDPOINTS.pilots.base}?status=CURATING`;
   const res = await authorizedJson<{ data: CuratingPilot[] }>(url, token);
-  return res.data.filter((pilot) => pilot.status === 'CURATING');
+  return res.data;
 }
 
 export async function fetchPilotSla(

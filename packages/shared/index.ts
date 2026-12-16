@@ -11,6 +11,16 @@ export type {
   UserRole,
 } from './types';
 
+export type {
+  AssignTalentResponse,
+  CuratingPilot,
+  PilotRecommendationsResponse,
+  PilotSlaSnapshot,
+  ScoreBreakdown,
+  SlaStatus,
+  TalentRecommendation,
+} from './src/types/curation';
+
 export {
   PILOT_DURATION_WEEKS,
   PILOT_MIN_REQUIRED_SKILLS,

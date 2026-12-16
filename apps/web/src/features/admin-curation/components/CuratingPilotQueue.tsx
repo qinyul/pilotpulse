@@ -1,17 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import type { CuratingPilotQueueProps, PilotQueueItem } from '../types';
+import type { CuratingPilotQueueProps } from '../types';
 import { SlaCountdownBadge } from './SlaCountdownBadge';
-
-function urgencyScore(item: PilotQueueItem): number {
-  if (item.sla?.sla_status === 'BREACHED') return -1;
-  if (item.sla) return item.sla.remaining_seconds;
-  if (item.pilot.curationDeadlineAt) {
-    return new Date(item.pilot.curationDeadlineAt).getTime();
-  }
-  return Number.MAX_SAFE_INTEGER;
-}
 
 export function CuratingPilotQueue({
   items,
@@ -23,18 +14,15 @@ export function CuratingPilotQueue({
 }: CuratingPilotQueueProps) {
   const [query, setQuery] = useState('');
 
-  const filteredAndSorted = useMemo(() => {
+  const filteredItems = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    const filtered = normalized
-      ? items.filter(
-          ({ pilot }) =>
-            pilot.title.toLowerCase().includes(normalized) ||
-            (pilot.organization?.name ?? '').toLowerCase().includes(normalized) ||
-            pilot.requiredSkills.some((skill) => skill.toLowerCase().includes(normalized)),
-        )
-      : items;
-
-    return [...filtered].sort((a, b) => urgencyScore(a) - urgencyScore(b));
+    if (!normalized) return items;
+    return items.filter(
+      ({ pilot }) =>
+        pilot.title.toLowerCase().includes(normalized) ||
+        (pilot.organization?.name ?? '').toLowerCase().includes(normalized) ||
+        pilot.requiredSkills.some((skill) => skill.toLowerCase().includes(normalized)),
+    );
   }, [items, query]);
 
   return (
@@ -76,7 +64,7 @@ export function CuratingPilotQueue({
             <div key={n} className="h-24 animate-pulse rounded-lg bg-slate-100" />
           ))}
         </div>
-      ) : filteredAndSorted.length === 0 ? (
+      ) : filteredItems.length === 0 ? (
         <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
           {items.length === 0
             ? 'No pilots are currently awaiting curation.'
@@ -84,7 +72,7 @@ export function CuratingPilotQueue({
         </div>
       ) : (
         <ul className="space-y-3">
-          {filteredAndSorted.map(({ pilot, sla }) => {
+          {filteredItems.map(({ pilot, sla }) => {
             const isSelected = pilot.id === selectedPilotId;
             return (
               <li key={pilot.id}>

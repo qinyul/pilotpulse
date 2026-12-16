@@ -17,14 +17,11 @@ const assignTalentSchema = z.object({
 
 const pilotIdParamSchema = z.string().uuid('pilotId must be a valid UUID');
 
-const ALLOWED_PILOT_STATUSES = new Set<string>(Object.values(PilotStatus));
+const statusQuerySchema = z.nativeEnum(PilotStatus).optional();
 
 export const pilotService = {
   async listPilotsForUser(user: AuthUser, statusQuery?: unknown) {
-    const requestedStatus =
-      typeof statusQuery === 'string' && ALLOWED_PILOT_STATUSES.has(statusQuery)
-        ? (statusQuery as PilotStatus)
-        : undefined;
+    const requestedStatus = statusQuerySchema.parse(statusQuery);
 
     // Layer 1 (Application Guard): explicit tenant & role scoping independent of DB RLS
     const where =
@@ -43,7 +40,19 @@ export const pilotService = {
             ? { status: requestedStatus }
             : {};
 
-    return pilotRepository.findManyByFilter(user.supabaseUserId, where);
+    const orderBy =
+      requestedStatus === PilotStatus.CURATING
+        ? ([
+            { curationDeadlineAt: { sort: 'asc' as const, nulls: 'last' as const } },
+            { createdAt: 'asc' as const },
+          ] as const)
+        : undefined;
+
+    return pilotRepository.findManyByFilter(
+      user.supabaseUserId,
+      where,
+      orderBy ? [...orderBy] : undefined,
+    );
   },
 
   async createPilotForUser(user: AuthUser, rawBody: unknown) {
