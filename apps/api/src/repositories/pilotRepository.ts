@@ -1,4 +1,8 @@
-import { PilotStatus, type Prisma } from "@prisma/client";
+import { PilotStatus, UserRole, type Prisma } from "@prisma/client";
+import {
+  assertValidPilotTransition,
+  computeCurationDeadline,
+} from "../domain/pilotStateMachine";
 import { withUserRls } from "../lib/prisma";
 import { AppError } from "../middleware/errorHandler";
 import type {
@@ -163,6 +167,111 @@ export const pilotRepository = {
       });
 
       return { pilot: updatedPilot, assignment };
+    });
+  },
+
+  async transitionPilotStatusAtomic(
+    supabaseUserId: string,
+    params: {
+      pilotId: string;
+      targetStatus: PilotStatus;
+      actorId: string;
+      actorRole: UserRole;
+      actorOrganizationId: string | null;
+      reason?: string;
+    },
+  ) {
+    return withUserRls(supabaseUserId, async (tx) => {
+      const pilot = await tx.pilotRequest.findUnique({
+        where: { id: params.pilotId },
+        select: {
+          id: true,
+          status: true,
+          organizationId: true,
+          curationDeadlineAt: true,
+          _count: { select: { assignments: true } },
+        },
+      });
+
+      if (!pilot) {
+        throw new AppError(404, "NOT_FOUND", "Pilot request not found");
+      }
+
+      if (
+        params.actorRole === UserRole.CLIENT &&
+        pilot.organizationId !== params.actorOrganizationId
+      ) {
+        throw new AppError(
+          403,
+          "FORBIDDEN",
+          "You do not have permission to transition a pilot outside your organization",
+        );
+      }
+
+      assertValidPilotTransition(
+        pilot.status,
+        params.targetStatus,
+        params.actorRole,
+      );
+
+      if (
+        params.targetStatus === PilotStatus.ACTIVE_PILOT &&
+        pilot._count.assignments < 1
+      ) {
+        throw new AppError(
+          400,
+          "MISSING_TALENT_ASSIGNMENT",
+          "At least 1 confirmed talent assignment is required before activating a pilot",
+        );
+      }
+
+      const curationDeadlineAt =
+        pilot.status === PilotStatus.DRAFT &&
+        params.targetStatus === PilotStatus.CURATING &&
+        !pilot.curationDeadlineAt
+          ? computeCurationDeadline()
+          : undefined;
+
+      const updateData: Prisma.PilotRequestUpdateManyMutationInput = {
+        status: params.targetStatus,
+        ...(curationDeadlineAt ? { curationDeadlineAt } : {}),
+      };
+
+      const result = await tx.pilotRequest.updateMany({
+        where: { id: params.pilotId, status: pilot.status },
+        data: updateData,
+      });
+
+      if (result.count === 0) {
+        throw new AppError(
+          409,
+          "CONCURRENT_STATUS_MODIFICATION",
+          "Pilot status was updated by another request. Please refresh and try again.",
+        );
+      }
+
+      await tx.auditLog.create({
+        data: {
+          entityType: "PilotRequest",
+          entityId: params.pilotId,
+          action: "PILOT_STATUS_CHANGED",
+          actorId: params.actorId,
+          metadata: {
+            previousStatus: pilot.status,
+            newStatus: params.targetStatus,
+            actorRole: params.actorRole,
+            reason: params.reason ?? null,
+            ...(curationDeadlineAt
+              ? { curationDeadlineAt: curationDeadlineAt.toISOString() }
+              : {}),
+          },
+        },
+      });
+
+      return tx.pilotRequest.findUniqueOrThrow({
+        where: { id: params.pilotId },
+        select: pilotSelect,
+      });
     });
   },
 };

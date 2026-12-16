@@ -17,6 +17,11 @@ const assignTalentSchema = z.object({
 
 const pilotIdParamSchema = z.string().uuid('pilotId must be a valid UUID');
 
+const transitionPilotStatusSchema = z.object({
+  status: z.nativeEnum(PilotStatus),
+  reason: z.string().trim().min(1).max(500).optional(),
+});
+
 const statusQuerySchema = z.nativeEnum(PilotStatus).optional();
 
 export const pilotService = {
@@ -115,6 +120,20 @@ export const pilotService = {
       talentProfileId: talentId,
       matchScore,
       actorId: user.sub,
+    });
+  },
+
+  async transitionPilotStatus(user: AuthUser, rawPilotId: string, rawBody: unknown) {
+    const pilotId = pilotIdParamSchema.parse(rawPilotId);
+    const { status, reason } = transitionPilotStatusSchema.parse(rawBody);
+
+    return pilotRepository.transitionPilotStatusAtomic(user.supabaseUserId, {
+      pilotId,
+      targetStatus: status,
+      actorId: user.sub,
+      actorRole: user.role,
+      actorOrganizationId: user.organizationId,
+      reason,
     });
   },
 };

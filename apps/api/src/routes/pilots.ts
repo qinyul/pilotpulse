@@ -57,3 +57,20 @@ pilotsRouter.post(
     }
   },
 );
+
+pilotsRouter.patch(
+  '/:id/status',
+  requireRole(ROLES.CLIENT as UserRole, ROLES.ADMIN as UserRole),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const pilot = await pilotService.transitionPilotStatus(
+        req.user!,
+        String(req.params.id),
+        req.body,
+      );
+      res.status(200).json({ data: pilot });
+    } catch (err) {
+      next(err);
+    }
+  },
+);

@@ -36,6 +36,7 @@ export const SHARED_CONSTANTS = {
       "base": "/api/pilots",
       "by_id": "/api/pilots/:id",
       "assign": "/api/pilots/:id/assign",
+      "transition": "/api/pilots/:id/status",
       "sla": "/api/pilots/:id/sla",
       "assignments": "/api/pilots/:id/assignments",
       "milestones": "/api/pilots/:id/milestones"

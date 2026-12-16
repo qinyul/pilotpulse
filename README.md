@@ -107,6 +107,9 @@ All seeded accounts share the development password: `PilotPulse123!`
 - `GET /health` — Service & database connectivity check
 - `GET /api/pilots` — List pilot requests (organization-scoped for `CLIENT`)
 - `POST /api/pilots` — Create a pilot request (`CLIENT` / `ADMIN` with org). Validates payload against `PilotIntakeSchema` from `@pilotpulse/shared`, strictly initializes `status: 'DRAFT'` (`curationDeadlineAt: null`), auto-populates `organizationId` & `createdById` from `req.user`, writes a `PILOT_CREATED` `audit_logs` record inside `withUserRls(...)`, and emits a `pilot.created` event to Redis (`REDIS_URL`, stream `PILOT_EVENTS_STREAM` default `pilotpulse:events` + Pub/Sub channel `pilot.created`) after commit.
+- `PATCH /api/pilots/:id/status` — Transition a pilot request through the strict Pilot Lifecycle Finite State Machine (`CLIENT` own-org / `ADMIN`; `TALENT` forbidden):
+  - **Allowed Transitions:** `DRAFT → CURATING | CANCELLED`, `CURATING → ACTIVE_PILOT | CANCELLED`, `ACTIVE_PILOT → COMPLETED | CANCELLED` (`COMPLETED` and `CANCELLED` are terminal).
+  - **Guards & SLA Policy:** Illegal skips/reversals return `400 INVALID_STATUS_TRANSITION`; `CURATING → ACTIVE_PILOT` requires at least 1 confirmed `pilot_assignments` record (`400 MISSING_TALENT_ASSIGNMENT`) and remains permitted even when `curationDeadlineAt` is `BREACHED`; `DRAFT → CURATING` sets `curationDeadlineAt = now + 48h` UTC; concurrent updates return `409 CONCURRENT_STATUS_MODIFICATION`; all transitions persist `PILOT_STATUS_CHANGED` to `audit_logs` atomically inside `withUserRls(...)`.
 
 ### Matching Service (`services/matching` — `:8000`, FastAPI + `asyncpg`)
 - **Read-Only Replica Pool:** Connects to `DATABASE_REPLICA_URL` (falling back to `DATABASE_URL`) using SQLAlchemy 2.0 async + `asyncpg` with `default_transaction_read_only = "on"` enforced at the PostgreSQL session level.
