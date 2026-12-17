@@ -1,4 +1,5 @@
 import { PilotStatus, UserRole, type Prisma } from "@prisma/client";
+import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "@pilotpulse/shared";
 import {
   assertValidPilotTransition,
   computeCurationDeadline,
@@ -71,9 +72,9 @@ export const pilotRepository = {
 
       await tx.auditLog.create({
         data: {
-          entityType: "PilotRequest",
+          entityType: AUDIT_ENTITY_TYPES.pilot_request,
           entityId: created.id,
-          action: "PILOT_CREATED",
+          action: AUDIT_ACTIONS.pilot_created,
           actorId: audit.actorId,
           metadata: {
             status: audit.status,
@@ -152,9 +153,9 @@ export const pilotRepository = {
 
       await tx.auditLog.create({
         data: {
-          entityType: "PilotRequest",
+          entityType: AUDIT_ENTITY_TYPES.pilot_request,
           entityId: params.pilotId,
-          action: "TALENT_ASSIGNED",
+          action: AUDIT_ACTIONS.talent_assigned,
           actorId: params.actorId,
           metadata: {
             assignmentId: assignment.id,
@@ -226,7 +227,6 @@ export const pilotRepository = {
       }
 
       const curationDeadlineAt =
-        pilot.status === PilotStatus.DRAFT &&
         params.targetStatus === PilotStatus.CURATING &&
         !pilot.curationDeadlineAt
           ? computeCurationDeadline()
@@ -252,9 +252,9 @@ export const pilotRepository = {
 
       await tx.auditLog.create({
         data: {
-          entityType: "PilotRequest",
+          entityType: AUDIT_ENTITY_TYPES.pilot_request,
           entityId: params.pilotId,
-          action: "PILOT_STATUS_CHANGED",
+          action: AUDIT_ACTIONS.pilot_status_changed,
           actorId: params.actorId,
           metadata: {
             previousStatus: pilot.status,

@@ -38,6 +38,10 @@ export const FRONTEND_ROUTES = SHARED_CONSTANTS.frontend_routes;
 
 export const API_ENDPOINTS = SHARED_CONSTANTS.api_endpoints;
 
+export const AUDIT_ENTITY_TYPES = SHARED_CONSTANTS.audit_entity_types;
+
+export const AUDIT_ACTIONS = SHARED_CONSTANTS.audit_actions;
+
 /**
  * Replaces `:param` placeholders in an API endpoint template with URL-encoded values.
  */

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { PilotStatus, UserRole } from '@prisma/client';
+import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from '@pilotpulse/shared';
 
 const {
   getUserMock,
@@ -129,9 +130,9 @@ describe('PP-116: PATCH /api/pilots/:id/status (Guards, SLA & Concurrency)', () 
     expect(txAuditCreateMock).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          entityType: 'PilotRequest',
+          entityType: AUDIT_ENTITY_TYPES.pilot_request,
           entityId: PILOT_ID,
-          action: 'PILOT_STATUS_CHANGED',
+          action: AUDIT_ACTIONS.pilot_status_changed,
           actorId: 'user-admin-1',
           metadata: expect.objectContaining({
             previousStatus: PilotStatus.DRAFT,
@@ -229,5 +230,33 @@ describe('PP-116: PATCH /api/pilots/:id/status (Guards, SLA & Concurrency)', () 
 
     expect(res.status).toBe(403);
     expect(txPilotFindUniqueMock).not.toHaveBeenCalled();
+  });
+
+  it('blocks CLIENT from transitioning a pilot belonging to another organization with 403 FORBIDDEN', async () => {
+    findUniqueUserMock.mockResolvedValue({
+      id: 'user-client-a',
+      supabaseUserId: 'supa-client-a',
+      email: 'client-a@org-a.dev',
+      role: UserRole.CLIENT,
+      organizationId: 'org-a',
+    });
+    txPilotFindUniqueMock.mockResolvedValue({
+      id: PILOT_ID,
+      status: PilotStatus.DRAFT,
+      organizationId: 'org-b',
+      curationDeadlineAt: null,
+      _count: { assignments: 0 },
+    });
+
+    const app = createApp();
+    const res = await request(app)
+      .patch(`/api/pilots/${PILOT_ID}/status`)
+      .set('Authorization', 'Bearer valid-client-a-token')
+      .send({ status: PilotStatus.CURATING });
+
+    expect(res.status).toBe(403);
+    expect(res.body.error?.code).toBe('FORBIDDEN');
+    expect(txPilotUpdateManyMock).not.toHaveBeenCalled();
+    expect(txAuditCreateMock).not.toHaveBeenCalled();
   });
 });

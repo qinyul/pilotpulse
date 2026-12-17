@@ -48,5 +48,14 @@ export const SHARED_CONSTANTS = {
       "rank": "/api/matching/rank",
       "recommendations": "/api/matching/pilot/:id/recommendations"
     }
+  },
+  "audit_entity_types": {
+    "pilot_request": "PilotRequest"
+  },
+  "audit_actions": {
+    "pilot_created": "PILOT_CREATED",
+    "pilot_status_changed": "PILOT_STATUS_CHANGED",
+    "talent_assigned": "TALENT_ASSIGNED",
+    "sla_breach_warning": "SLA_BREACH_WARNING"
   }
 } as const;
