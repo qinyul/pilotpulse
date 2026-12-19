@@ -24,6 +24,9 @@ enum PilotStatus {
 enum MilestoneStatus {
   PENDING
   IN_PROGRESS
+  SUBMITTED
+  REVISION
+  APPROVED
   COMPLETED
 
   @@map("milestone_status")
@@ -33,9 +36,10 @@ model Organization {
   id            String         @id @default(uuid()) @db.Uuid
   name          String
   createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  users         User[]
-  pilotRequests PilotRequest[]
-  milestones    Milestone[]
+  users                 User[]
+  pilotRequests         PilotRequest[]
+  milestones            Milestone[]
+  milestoneActivityLogs MilestoneActivityLog[]
 
   @@map("organizations")
 }
@@ -52,8 +56,9 @@ model User {
 
   organization         Organization?  @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   talentProfile        TalentProfile?
-  createdPilotRequests PilotRequest[] @relation("PilotRequestCreator")
-  auditLogs            AuditLog[]
+  createdPilotRequests  PilotRequest[]         @relation("PilotRequestCreator")
+  auditLogs             AuditLog[]
+  milestoneActivityLogs MilestoneActivityLog[]
 
   @@index([organizationId])
   @@map("users")
@@ -93,8 +98,9 @@ model PilotRequest {
 
   organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdBy    User              @relation("PilotRequestCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  assignments  PilotAssignment[]
-  milestones   Milestone[]
+  assignments           PilotAssignment[]
+  milestones            Milestone[]
+  milestoneActivityLogs MilestoneActivityLog[]
 
   @@index([organizationId, status])
   @@index([status, curationDeadlineAt])
@@ -122,6 +128,7 @@ model Milestone {
   assignedTalentId String?         @map("assigned_talent_id") @db.Uuid
   title            String
   description      String?
+  deliverableUrl   String?         @map("deliverable_url")
   dueDate          DateTime?       @map("due_date") @db.Date
   estimatedHours   Decimal         @default(0) @map("estimated_hours") @db.Decimal(8, 2)
   loggedHours      Decimal         @default(0) @map("logged_hours") @db.Decimal(8, 2)
@@ -130,13 +137,38 @@ model Milestone {
   createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  organization   Organization   @relation(fields: [orgId], references: [id], onDelete: Restrict)
-  pilotRequest   PilotRequest   @relation(fields: [pilotId], references: [id], onDelete: Cascade)
-  assignedTalent TalentProfile? @relation(fields: [assignedTalentId], references: [id], onDelete: SetNull)
+  organization   Organization           @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  pilotRequest   PilotRequest           @relation(fields: [pilotId], references: [id], onDelete: Cascade)
+  assignedTalent TalentProfile?         @relation(fields: [assignedTalentId], references: [id], onDelete: SetNull)
+  activityLogs   MilestoneActivityLog[]
 
   @@index([orgId, pilotId, status], map: "idx_milestones_org_pilot_status")
   @@index([pilotId, status], map: "idx_milestones_pilot_status")
   @@map("milestones")
+}
+
+model MilestoneActivityLog {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orgId          String           @map("org_id") @db.Uuid
+  pilotId        String           @map("pilot_id") @db.Uuid
+  milestoneId    String           @map("milestone_id") @db.Uuid
+  actorId        String           @map("actor_id") @db.Uuid
+  hoursLogged    Decimal          @default(0) @map("hours_logged") @db.Decimal(6, 2)
+  note           String?
+  deliverableUrl String?          @map("deliverable_url")
+  previousStatus MilestoneStatus? @map("previous_status")
+  newStatus      MilestoneStatus? @map("new_status")
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  pilotRequest PilotRequest @relation(fields: [pilotId], references: [id], onDelete: Cascade)
+  milestone    Milestone    @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  actor        User         @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([milestoneId, createdAt(sort: Desc)], map: "idx_milestone_activity_logs_milestone_created")
+  @@index([orgId, pilotId], map: "idx_milestone_activity_logs_org_pilot")
+  @@index([actorId], map: "idx_milestone_activity_logs_actor")
+  @@map("milestone_activity_logs")
 }
 
 model AuditLog {

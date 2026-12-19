@@ -50,12 +50,24 @@ export const SHARED_CONSTANTS = {
     }
   },
   "audit_entity_types": {
-    "pilot_request": "PilotRequest"
+    "pilot_request": "PilotRequest",
+    "milestone": "Milestone",
+    "milestone_activity_log": "MilestoneActivityLog"
   },
   "audit_actions": {
     "pilot_created": "PILOT_CREATED",
     "pilot_status_changed": "PILOT_STATUS_CHANGED",
     "talent_assigned": "TALENT_ASSIGNED",
-    "sla_breach_warning": "SLA_BREACH_WARNING"
+    "sla_breach_warning": "SLA_BREACH_WARNING",
+    "milestone_status_changed": "MILESTONE_STATUS_CHANGED",
+    "milestone_activity_logged": "MILESTONE_ACTIVITY_LOGGED"
+  },
+  "milestone_statuses": {
+    "PENDING": "PENDING",
+    "IN_PROGRESS": "IN_PROGRESS",
+    "SUBMITTED": "SUBMITTED",
+    "REVISION": "REVISION",
+    "APPROVED": "APPROVED",
+    "COMPLETED": "COMPLETED"
   }
 } as const;

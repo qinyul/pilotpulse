@@ -42,6 +42,8 @@ export const AUDIT_ENTITY_TYPES = SHARED_CONSTANTS.audit_entity_types;
 
 export const AUDIT_ACTIONS = SHARED_CONSTANTS.audit_actions;
 
+export const MILESTONE_STATUSES = SHARED_CONSTANTS.milestone_statuses;
+
 /**
  * Replaces `:param` placeholders in an API endpoint template with URL-encoded values.
  */
