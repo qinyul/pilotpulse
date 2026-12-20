@@ -102,6 +102,7 @@ model PilotRequest {
   milestones            Milestone[]
   milestoneActivityLogs MilestoneActivityLog[]
 
+  @@unique([id, organizationId], map: "uq_pilot_requests_id_org")
   @@index([organizationId, status])
   @@index([status, curationDeadlineAt])
   @@map("pilot_requests")
@@ -142,8 +143,10 @@ model Milestone {
   assignedTalent TalentProfile?         @relation(fields: [assignedTalentId], references: [id], onDelete: SetNull)
   activityLogs   MilestoneActivityLog[]
 
+  @@unique([id, pilotId, orgId], map: "uq_milestones_id_pilot_org")
   @@index([orgId, pilotId, status], map: "idx_milestones_org_pilot_status")
   @@index([pilotId, status], map: "idx_milestones_pilot_status")
+  @@index([assignedTalentId], map: "idx_milestones_assigned_talent")
   @@map("milestones")
 }
 

@@ -59,6 +59,42 @@ PilotPulse enforces role-based access control and multi-tenant isolation across 
 4. **Anti-Escalation Trigger (`private.prevent_user_privilege_escalation()`):**
    - Runs as `SECURITY INVOKER` on `public.users` to prevent non-admin callers from mutating their own `role`, `organization_id`, or `supabase_user_id`, raising `SQLSTATE 42501` which `apps/api` maps cleanly to HTTP `403`.
 
+### Database RLS Policies & Integrity Triggers (Onboarding Guide)
+
+All user-initiated Prisma queries run inside `withUserRls(supabaseUserId, fn)`, which sets `request.jwt.claims` and `SET LOCAL ROLE authenticated` for the current transaction. If a query unexpectedly returns **0 rows** or throws **`403 Forbidden` (`SQLSTATE 42501`)**, check the active database policies and triggers below before debugging application code.
+
+#### Active Row-Level Security (RLS) Policies
+
+| Table | Policy Name | Operation | Who Can Access (`authenticated`) |
+| :--- | :--- | :--- | :--- |
+| `public.users` | `users_select_policy` | `SELECT` | Own row (`supabase_user_id = (select auth.uid())`) or `ADMIN` (`system.admin_all`). |
+| `public.users` | `users_update_policy` | `UPDATE` | Own row or `ADMIN`. Protected fields blocked by trigger below. |
+| `public.milestones` | `milestones_select_policy` | `SELECT` | `ADMIN`, or callers with `milestones.read` who belong to the milestone's `org_id` (`CLIENT`) **or** match `assigned_talent_id` (`TALENT`). |
+| `public.milestones` | `milestones_insert_policy` | `INSERT` | `ADMIN` only. |
+| `public.milestones` | `milestones_update_policy` | `UPDATE` | `ADMIN`, assigned `TALENT` (`milestones.update`), or own-org `CLIENT` (`milestones.review`). |
+| `public.milestones` | `milestones_delete_policy` | `DELETE` | `ADMIN` only. |
+| `public.milestone_activity_logs` | `milestone_activity_logs_select_policy` | `SELECT` | `ADMIN`, or callers with `milestones.read` scoped to own `org_id` or assigned milestone. |
+| `public.milestone_activity_logs` | `milestone_activity_logs_insert_policy` | `INSERT` | `ADMIN`, or caller where `actor_id` matches caller's `public.users.id` AND caller is in the milestone's org or assigned as talent. *(Append-only: `UPDATE`/`DELETE` not granted to `authenticated`.)* |
+
+#### Active Anti-Escalation & Integrity Triggers (`SECURITY INVOKER`)
+
+| Table | Trigger / Function | Enforced Rule (Non-Admins) |
+| :--- | :--- | :--- |
+| `public.users` | `trg_prevent_user_privilege_escalation` | Blocks `UPDATE` to `role`, `organization_id`, or `supabase_user_id` (`SQLSTATE 42501` → HTTP `403`). |
+| `public.milestones` | `trg_prevent_milestone_field_escalation` | Blocks unauthorized column mutations (`org_id`, `pilot_id`, `assigned_talent_id`, `estimated_hours`, `title`, `due_date`) (`SQLSTATE 42501` → HTTP `403`). |
+
+#### Quick RLS Debugging Tips
+1. **Empty array `[]` or Prisma `P2025` (`404`) when the row exists in Studio/DB:** RLS `SELECT` policies silently filter out unauthorized rows rather than throwing an error. Verify the caller's `users.supabase_user_id`, `users.organization_id`, `milestones.assigned_talent_id`, and `public.role_permissions` grants.
+2. **HTTP `403` / `SQLSTATE 42501` on `INSERT` or `UPDATE`:** Either a policy `WITH CHECK` failed or an anti-escalation trigger rejected a protected column mutation. Check the PostgreSQL exception message in API logs.
+3. **Simulate a user locally in `psql`:**
+   ```sql
+   BEGIN;
+   SELECT set_config('request.jwt.claims', '{"sub":"<supabase_user_uuid>","role":"authenticated"}', true);
+   SET LOCAL ROLE authenticated;
+   SELECT * FROM public.milestones;
+   ROLLBACK;
+   ```
+
 ## Next.js `@supabase/ssr` Auth & Role-Protected Middleware (`apps/web`)
 
 `apps/web` uses `@supabase/ssr` for cookie-backed authentication across Server Components, Route Handlers, and Edge Middleware:
