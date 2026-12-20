@@ -19,7 +19,7 @@ BEGIN
       AND conrelid = 'public.pilot_requests'::regclass
   ) THEN
     ALTER TABLE public.pilot_requests
-      ADD CONSTRAINT uq_pilot_requests_id_org UNIQUE (id, organization_id);
+      ADD CONSTRAINT uq_pilot_requests_id_org UNIQUE (id, org_id);
   END IF;
 END $$;
 
@@ -45,7 +45,7 @@ BEGIN
     ALTER TABLE public.milestones
       ADD CONSTRAINT milestones_pilot_org_fkey
       FOREIGN KEY (pilot_id, org_id)
-      REFERENCES public.pilot_requests (id, organization_id)
+      REFERENCES public.pilot_requests (id, org_id)
       ON DELETE CASCADE;
   END IF;
 END $$;
@@ -68,46 +68,13 @@ END $$;
 -- ============================================================================
 -- B. Declarative CHECK Constraints
 -- ============================================================================
+-- Note: public.pilot_requests already enforces hours_cap > 0,
+-- budget_cap_usd IS NULL OR budget_cap_usd > 0, logged_hours_total >= 0,
+-- and logged_hours_total <= hours_cap.
+-- public.talent_profiles already enforces hourly_rate_usd > 0 and
+-- weekly_capacity_hours BETWEEN 1 AND 80.
 DO $$
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
-    WHERE conname = 'pilot_requests_budget_hours_check'
-      AND conrelid = 'public.pilot_requests'::regclass
-  ) THEN
-    ALTER TABLE public.pilot_requests
-      ADD CONSTRAINT pilot_requests_budget_hours_check CHECK (budget_hours > 0);
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
-    WHERE conname = 'pilot_requests_duration_weeks_check'
-      AND conrelid = 'public.pilot_requests'::regclass
-  ) THEN
-    ALTER TABLE public.pilot_requests
-      ADD CONSTRAINT pilot_requests_duration_weeks_check
-      CHECK (duration_weeks IS NULL OR duration_weeks > 0);
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
-    WHERE conname = 'pilot_requests_budget_usd_cap_check'
-      AND conrelid = 'public.pilot_requests'::regclass
-  ) THEN
-    ALTER TABLE public.pilot_requests
-      ADD CONSTRAINT pilot_requests_budget_usd_cap_check
-      CHECK (budget_usd_cap IS NULL OR budget_usd_cap > 0);
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
-    WHERE conname = 'talent_profiles_hourly_rate_check'
-      AND conrelid = 'public.talent_profiles'::regclass
-  ) THEN
-    ALTER TABLE public.talent_profiles
-      ADD CONSTRAINT talent_profiles_hourly_rate_check CHECK (hourly_rate > 0);
-  END IF;
-
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conname = 'pilot_assignments_match_score_check'
