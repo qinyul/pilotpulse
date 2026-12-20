@@ -23,7 +23,7 @@ class PilotRequestReadModel(Base):
     __tablename__ = "pilot_requests"
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
-    organization_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True))
+    organization_id: Mapped[UUID] = mapped_column("org_id", PG_UUID(as_uuid=True))
     created_by_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True))
     title: Mapped[str] = mapped_column(Text)
     description: Mapped[str] = mapped_column(Text)

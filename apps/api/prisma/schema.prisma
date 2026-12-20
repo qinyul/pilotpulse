@@ -82,7 +82,7 @@ model TalentProfile {
 
 model PilotRequest {
   id                 String            @id @default(uuid()) @db.Uuid
-  organizationId     String            @map("organization_id") @db.Uuid
+  organizationId     String            @map("org_id") @db.Uuid
   createdById        String            @map("created_by_id") @db.Uuid
   title              String
   description        String

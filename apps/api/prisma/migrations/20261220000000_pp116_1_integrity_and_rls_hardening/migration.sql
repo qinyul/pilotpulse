@@ -9,8 +9,25 @@ VALUES ('CLIENT', 'milestones.review')
 ON CONFLICT (role, permission) DO NOTHING;
 
 -- ============================================================================
--- A. Composite Tenant Foreign Keys (Prevent Cross-Tenant Corruption)
+-- A. Standardize `pilot_requests.org_id` & Composite Tenant Foreign Keys
 -- ============================================================================
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'pilot_requests'
+      AND column_name = 'organization_id'
+  ) AND NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'pilot_requests'
+      AND column_name = 'org_id'
+  ) THEN
+    ALTER TABLE public.pilot_requests RENAME COLUMN organization_id TO org_id;
+  END IF;
+END $$;
+
 DO $$
 BEGIN
   IF NOT EXISTS (
