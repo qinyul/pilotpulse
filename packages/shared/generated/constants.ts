@@ -47,7 +47,19 @@ export const SHARED_CONSTANTS = {
     "matching": {
       "rank": "/api/matching/rank",
       "recommendations": "/api/matching/pilot/:id/recommendations"
+    },
+    "milestones": {
+      "base": "/api/milestones",
+      "by_id": "/api/milestones/:id",
+      "start": "/api/milestones/:id/start",
+      "submit": "/api/milestones/:id/submit",
+      "review": "/api/milestones/:id/review"
     }
+  },
+  "permissions": {
+    "milestones_read": "milestones.read",
+    "milestones_update": "milestones.update",
+    "milestones_review": "milestones.review"
   },
   "audit_entity_types": {
     "pilot_request": "PilotRequest",

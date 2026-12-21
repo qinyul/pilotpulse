@@ -30,6 +30,28 @@ export {
   isValidIsoDateString,
 } from './src/schemas/pilot-intake';
 
+export {
+  MILESTONE_NOTE_MAX_LENGTH,
+  MILESTONE_REVISION_NOTE_MIN_LENGTH,
+  MILESTONE_TRANSITIONS_BY_ROLE,
+  canTransitionMilestone,
+  deliverableUrlSchema,
+  getAllowedMilestoneTransitions,
+  reviewMilestoneSchema,
+  startMilestoneSchema,
+  submitMilestoneSchema,
+} from './src/milestones';
+
+export type {
+  MilestoneActivityLogItem,
+  MilestoneDetail,
+  MilestoneReviewDecision,
+  MilestoneStatus,
+  ReviewMilestoneInput,
+  StartMilestoneInput,
+  SubmitMilestoneInput,
+} from './src/milestones';
+
 export const ROLES: Readonly<Record<UserRole, UserRole>> = SHARED_CONSTANTS.roles;
 
 export const REGISTRABLE_ROLES: readonly RegistrableRole[] = SHARED_CONSTANTS.registrable_roles;
@@ -43,6 +65,8 @@ export const AUDIT_ENTITY_TYPES = SHARED_CONSTANTS.audit_entity_types;
 export const AUDIT_ACTIONS = SHARED_CONSTANTS.audit_actions;
 
 export const MILESTONE_STATUSES = SHARED_CONSTANTS.milestone_statuses;
+
+export const PERMISSIONS = SHARED_CONSTANTS.permissions;
 
 /**
  * Replaces `:param` placeholders in an API endpoint template with URL-encoded values.

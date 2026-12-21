@@ -1,12 +1,13 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { UserRole } from '@prisma/client';
-import { ROLES } from '@pilotpulse/shared';
+import { PERMISSIONS, ROLES } from '@pilotpulse/shared';
 import {
   authenticate,
   requireOrganization,
   requirePermission,
   requireRole,
 } from '../middleware/auth';
+import { milestoneService } from '../services/milestoneService';
 import { pilotService } from '../services/pilotService';
 
 export const pilotsRouter = Router();
@@ -69,6 +70,22 @@ pilotsRouter.patch(
         req.body,
       );
       res.status(200).json({ data: pilot });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+pilotsRouter.get(
+  '/:id/milestones',
+  requirePermission(PERMISSIONS.milestones_read),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const milestones = await milestoneService.listMilestonesForPilot(
+        req.user!,
+        String(req.params.id),
+      );
+      res.status(200).json({ data: milestones });
     } catch (err) {
       next(err);
     }

@@ -6,6 +6,7 @@ import { API_ENDPOINTS } from '@pilotpulse/shared';
 import { env } from './config/env';
 import { logger } from './lib/logger';
 import { healthRouter } from './routes/health';
+import { milestonesRouter } from './routes/milestones';
 import { pilotsRouter } from './routes/pilots';
 import { errorHandler } from './middleware/errorHandler';
 
@@ -29,6 +30,7 @@ export function createApp() {
 
   app.use(API_ENDPOINTS.health, healthRouter);
   app.use(API_ENDPOINTS.pilots.base, pilotsRouter);
+  app.use(API_ENDPOINTS.milestones.base, milestonesRouter);
 
   app.use((_req, res) => {
     res.status(404).json({
