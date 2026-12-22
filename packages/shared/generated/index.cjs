@@ -81,6 +81,12 @@ const SHARED_CONSTANTS = {
     "REVISION": "REVISION",
     "APPROVED": "APPROVED",
     "COMPLETED": "COMPLETED"
+  },
+  "milestone_activity_entry_types": {
+    "WORKFLOW": "WORKFLOW",
+    "BILLABLE": "BILLABLE",
+    "NON_BILLABLE": "NON_BILLABLE",
+    "OVER_CAP_PENDING": "OVER_CAP_PENDING"
   }
 };
 function buildApiPath(template, params) {

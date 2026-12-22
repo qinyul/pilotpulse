@@ -9,6 +9,12 @@ export type MilestoneStatus =
   | 'APPROVED'
   | 'COMPLETED';
 
+export type MilestoneActivityEntryType =
+  | 'WORKFLOW'
+  | 'BILLABLE'
+  | 'NON_BILLABLE'
+  | 'OVER_CAP_PENDING';
+
 export type MilestoneReviewDecision = 'APPROVED' | 'REVISION';
 
 export const MILESTONE_REVISION_NOTE_MIN_LENGTH = 5;
@@ -109,6 +115,8 @@ export interface MilestoneActivityLogItem {
   pilotId: string;
   milestoneId: string;
   actorId: string;
+  entryType: MilestoneActivityEntryType;
+  loggedDate?: string | null;
   hoursLogged: string | number;
   note: string | null;
   deliverableUrl: string | null;
@@ -133,6 +141,7 @@ export interface MilestoneDetail {
   dueDate: string | null;
   estimatedHours: string | number;
   loggedHours: string | number;
+  nonBillableHours: string | number;
   status: MilestoneStatus;
   completedAt: string | null;
   createdAt: string;

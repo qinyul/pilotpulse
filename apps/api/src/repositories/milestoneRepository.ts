@@ -1,4 +1,9 @@
-import { MilestoneStatus, UserRole, type Prisma } from "@prisma/client";
+import {
+  MilestoneActivityEntryType,
+  MilestoneStatus,
+  UserRole,
+  type Prisma,
+} from "@prisma/client";
 import {
   AUDIT_ACTIONS,
   AUDIT_ENTITY_TYPES,
@@ -19,6 +24,7 @@ export const milestoneSelect = {
   dueDate: true,
   estimatedHours: true,
   loggedHours: true,
+  nonBillableHours: true,
   status: true,
   completedAt: true,
   createdAt: true,
@@ -31,6 +37,8 @@ export const milestoneSelect = {
       pilotId: true,
       milestoneId: true,
       actorId: true,
+      entryType: true,
+      loggedDate: true,
       hoursLogged: true,
       note: true,
       deliverableUrl: true,
@@ -168,6 +176,7 @@ export const milestoneRepository = {
           pilotId: milestone.pilotId,
           milestoneId: milestone.id,
           actorId: params.actorId,
+          entryType: MilestoneActivityEntryType.WORKFLOW,
           hoursLogged: 0,
           note: params.note ?? null,
           deliverableUrl: params.deliverableUrl ?? null,

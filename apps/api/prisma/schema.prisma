@@ -32,6 +32,15 @@ enum MilestoneStatus {
   @@map("milestone_status")
 }
 
+enum MilestoneActivityEntryType {
+  WORKFLOW
+  BILLABLE
+  NON_BILLABLE
+  OVER_CAP_PENDING
+
+  @@map("milestone_activity_entry_type")
+}
+
 model Organization {
   id            String         @id @default(uuid()) @db.Uuid
   name          String
@@ -133,6 +142,7 @@ model Milestone {
   dueDate          DateTime?       @map("due_date") @db.Date
   estimatedHours   Decimal         @default(0) @map("estimated_hours") @db.Decimal(8, 2)
   loggedHours      Decimal         @default(0) @map("logged_hours") @db.Decimal(8, 2)
+  nonBillableHours Decimal         @default(0) @map("non_billable_hours") @db.Decimal(8, 2)
   status           MilestoneStatus @default(PENDING)
   completedAt      DateTime?       @map("completed_at") @db.Timestamptz(6)
   createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -151,17 +161,19 @@ model Milestone {
 }
 
 model MilestoneActivityLog {
-  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  orgId          String           @map("org_id") @db.Uuid
-  pilotId        String           @map("pilot_id") @db.Uuid
-  milestoneId    String           @map("milestone_id") @db.Uuid
-  actorId        String           @map("actor_id") @db.Uuid
-  hoursLogged    Decimal          @default(0) @map("hours_logged") @db.Decimal(6, 2)
+  id             String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orgId          String                     @map("org_id") @db.Uuid
+  pilotId        String                     @map("pilot_id") @db.Uuid
+  milestoneId    String                     @map("milestone_id") @db.Uuid
+  actorId        String                     @map("actor_id") @db.Uuid
+  entryType      MilestoneActivityEntryType @default(WORKFLOW) @map("entry_type")
+  loggedDate     DateTime?                  @map("logged_date") @db.Date
+  hoursLogged    Decimal                    @default(0) @map("hours_logged") @db.Decimal(6, 2)
   note           String?
-  deliverableUrl String?          @map("deliverable_url")
-  previousStatus MilestoneStatus? @map("previous_status")
-  newStatus      MilestoneStatus? @map("new_status")
-  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  deliverableUrl String?                    @map("deliverable_url")
+  previousStatus MilestoneStatus?           @map("previous_status")
+  newStatus      MilestoneStatus?           @map("new_status")
+  createdAt      DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
 
   organization Organization @relation(fields: [orgId], references: [id], onDelete: Restrict)
   pilotRequest PilotRequest @relation(fields: [pilotId], references: [id], onDelete: Cascade)
@@ -169,6 +181,8 @@ model MilestoneActivityLog {
   actor        User         @relation(fields: [actorId], references: [id], onDelete: Restrict)
 
   @@index([milestoneId, createdAt(sort: Desc)], map: "idx_milestone_activity_logs_milestone_created")
+  @@index([milestoneId, entryType], map: "idx_milestone_activity_logs_milestone_entry_type")
+  @@index([pilotId, entryType], map: "idx_milestone_activity_logs_pilot_entry_type")
   @@index([orgId, pilotId], map: "idx_milestone_activity_logs_org_pilot")
   @@index([actorId], map: "idx_milestone_activity_logs_actor")
   @@map("milestone_activity_logs")

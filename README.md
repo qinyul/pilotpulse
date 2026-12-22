@@ -74,14 +74,14 @@ All user-initiated Prisma queries run inside `withUserRls(supabaseUserId, fn)`, 
 | `public.milestones` | `milestones_update_policy` | `UPDATE` | `ADMIN`, assigned `TALENT` (`milestones.update`), or own-org `CLIENT` (`milestones.review`). |
 | `public.milestones` | `milestones_delete_policy` | `DELETE` | `ADMIN` only. |
 | `public.milestone_activity_logs` | `milestone_activity_logs_select_policy` | `SELECT` | `ADMIN`, or callers with `milestones.read` scoped to own `org_id` or assigned milestone. |
-| `public.milestone_activity_logs` | `milestone_activity_logs_insert_policy` | `INSERT` | `ADMIN`, or caller where `actor_id` matches caller's `public.users.id` AND caller is in the milestone's org or assigned as talent. *(Append-only: `UPDATE`/`DELETE` not granted to `authenticated`.)* |
+| `public.milestone_activity_logs` | `milestone_activity_logs_insert_policy` | `INSERT` | `ADMIN`, assigned `TALENT` (`milestones.update`, allowed `entry_type`: `WORKFLOW`, `BILLABLE`, `NON_BILLABLE`, `OVER_CAP_PENDING`), or own-org `CLIENT` (`milestones.review`, strictly `entry_type = 'WORKFLOW'` only). `actor_id` must match caller's `public.users.id`. *(Append-only: `UPDATE`/`DELETE` revoked for `authenticated`.)* |
 
 #### Active Anti-Escalation & Integrity Triggers (`SECURITY INVOKER`)
 
 | Table | Trigger / Function | Enforced Rule (Non-Admins) |
 | :--- | :--- | :--- |
 | `public.users` | `trg_prevent_user_privilege_escalation` | Blocks `UPDATE` to `role`, `organization_id`, or `supabase_user_id` (`SQLSTATE 42501` → HTTP `403`). |
-| `public.milestones` | `trg_prevent_milestone_field_escalation` | Blocks unauthorized column mutations (`org_id`, `pilot_id`, `assigned_talent_id`, `estimated_hours`, `title`, `due_date`) (`SQLSTATE 42501` → HTTP `403`). |
+| `public.milestones` | `trg_prevent_milestone_field_escalation` | Blocks unauthorized column mutations (`org_id`, `pilot_id`, `assigned_talent_id`, `estimated_hours`, `title`, `due_date`), blocks `CLIENT` reviewers from mutating `logged_hours`, `non_billable_hours`, or `deliverable_url`, and blocks `TALENT` hour mutations on `APPROVED` milestones (`SQLSTATE 42501` → HTTP `403`). |
 
 #### Quick RLS Debugging Tips
 1. **Empty array `[]` or Prisma `P2025` (`404`) when the row exists in Studio/DB:** RLS `SELECT` policies silently filter out unauthorized rows rather than throwing an error. Verify the caller's `users.supabase_user_id`, `users.organization_id`, `milestones.assigned_talent_id`, and `public.role_permissions` grants.

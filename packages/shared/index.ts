@@ -43,6 +43,7 @@ export {
 } from './src/milestones';
 
 export type {
+  MilestoneActivityEntryType,
   MilestoneActivityLogItem,
   MilestoneDetail,
   MilestoneReviewDecision,
@@ -65,6 +66,8 @@ export const AUDIT_ENTITY_TYPES = SHARED_CONSTANTS.audit_entity_types;
 export const AUDIT_ACTIONS = SHARED_CONSTANTS.audit_actions;
 
 export const MILESTONE_STATUSES = SHARED_CONSTANTS.milestone_statuses;
+
+export const MILESTONE_ACTIVITY_ENTRY_TYPES = SHARED_CONSTANTS.milestone_activity_entry_types;
 
 export const PERMISSIONS = SHARED_CONSTANTS.permissions;
 
