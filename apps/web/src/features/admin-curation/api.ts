@@ -6,49 +6,8 @@ import {
   type PilotRecommendationsResponse,
   type PilotSlaSnapshot,
 } from '@pilotpulse/shared';
+import { authorizedJson } from '@/lib/api/client';
 import { API_BASE_URL, MATCHING_API_BASE_URL } from '@/lib/config';
-
-export class UnauthorizedError extends Error {
-  readonly status = 401;
-
-  constructor(message = 'Your session has expired. Please sign in again.') {
-    super(message);
-    this.name = 'UnauthorizedError';
-  }
-}
-
-async function authorizedJson<T>(url: string, token: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-      ...(init?.headers ?? {}),
-    },
-    cache: 'no-store',
-  });
-
-  const payload = await response.json().catch(() => null);
-  if (response.status === 401) {
-    const message =
-      payload?.error?.message ??
-      payload?.detail ??
-      payload?.message ??
-      'Your session has expired. Please sign in again.';
-    throw new UnauthorizedError(message);
-  }
-
-  if (!response.ok) {
-    const message =
-      payload?.error?.message ??
-      payload?.detail ??
-      payload?.message ??
-      `Request failed with status ${response.status}`;
-    throw new Error(message);
-  }
-
-  return payload as T;
-}
 
 export async function fetchCuratingPilots(token: string): Promise<CuratingPilot[]> {
   const url = `${API_BASE_URL}${API_ENDPOINTS.pilots.base}?status=CURATING`;

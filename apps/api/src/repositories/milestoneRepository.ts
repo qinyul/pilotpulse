@@ -2,7 +2,6 @@ import { MilestoneStatus, UserRole, type Prisma } from "@prisma/client";
 import {
   AUDIT_ACTIONS,
   AUDIT_ENTITY_TYPES,
-  canTransitionMilestone,
   getAllowedMilestoneTransitions,
   type MilestoneStatus as SharedMilestoneStatus,
 } from "@pilotpulse/shared";
@@ -127,11 +126,11 @@ export const milestoneRepository = {
       const fromStatus = milestone.status as SharedMilestoneStatus;
       const toStatus = params.targetStatus as SharedMilestoneStatus;
 
-      if (!canTransitionMilestone(fromStatus, toStatus, params.actorRole)) {
-        const allowed = getAllowedMilestoneTransitions(
-          fromStatus,
-          params.actorRole,
-        );
+      const allowed = getAllowedMilestoneTransitions(
+        fromStatus,
+        params.actorRole,
+      );
+      if (fromStatus === toStatus || !allowed.includes(toStatus)) {
         const allowedSummary = allowed.length > 0 ? allowed.join(", ") : "none";
         throw new AppError(
           409,

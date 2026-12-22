@@ -147,12 +147,8 @@ export function MilestoneChecklist({
               starting={startMutation.pending}
               submitting={submitMutation.pending}
               error={startMutation.error ?? submitMutation.error}
-              onStart={async (id) => {
-                await startMutation.mutate(id);
-              }}
-              onSubmit={async (id, payload) => {
-                await submitMutation.mutate(id, payload);
-              }}
+              onStart={(id) => startMutation.mutate(id)}
+              onSubmit={(id, payload) => submitMutation.mutate(id, payload)}
             />
 
             <ClientMilestoneReview
@@ -161,9 +157,7 @@ export function MilestoneChecklist({
               canReview={canReview}
               reviewing={reviewMutation.pending}
               error={reviewMutation.error}
-              onReview={async (id, payload) => {
-                await reviewMutation.mutate(id, payload);
-              }}
+              onReview={(id, payload) => reviewMutation.mutate(id, payload)}
             />
 
             <div>

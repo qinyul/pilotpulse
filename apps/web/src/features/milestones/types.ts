@@ -21,8 +21,11 @@ export interface TalentMilestoneActionsProps {
   starting: boolean;
   submitting: boolean;
   error: string | null;
-  onStart: (milestoneId: string) => Promise<void>;
-  onSubmit: (milestoneId: string, payload: SubmitMilestoneInput) => Promise<void>;
+  onStart: (milestoneId: string) => Promise<MilestoneDetail | null>;
+  onSubmit: (
+    milestoneId: string,
+    payload: SubmitMilestoneInput,
+  ) => Promise<MilestoneDetail | null>;
 }
 
 export interface ClientMilestoneReviewProps {
@@ -30,7 +33,10 @@ export interface ClientMilestoneReviewProps {
   canReview: boolean;
   reviewing: boolean;
   error: string | null;
-  onReview: (milestoneId: string, payload: ReviewMilestoneInput) => Promise<void>;
+  onReview: (
+    milestoneId: string,
+    payload: ReviewMilestoneInput,
+  ) => Promise<MilestoneDetail | null>;
 }
 
 export interface MilestoneChecklistProps {

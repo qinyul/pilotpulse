@@ -46,92 +46,57 @@ export function usePilotMilestones(pilotId: string) {
   return { milestones, loading, error, refetch, replaceMilestone };
 }
 
-export function useStartMilestone(onSuccess?: (updated: MilestoneDetail) => void) {
+function useMilestoneMutation<TArgs extends unknown[]>(
+  requestFn: (token: string, ...args: TArgs) => Promise<MilestoneDetail>,
+  fallbackErrorMessage: string,
+  onSuccess?: (updated: MilestoneDetail) => void,
+) {
   const { withAccessToken } = useAuthRedirect();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const mutate = useCallback(
-    async (milestoneId: string, body?: StartMilestoneInput) => {
+    async (...args: TArgs): Promise<MilestoneDetail | null> => {
       setPending(true);
       setError(null);
       try {
-        const updated = await withAccessToken((token) =>
-          startMilestoneRequest(token, milestoneId, body),
-        );
+        const updated = await withAccessToken((token) => requestFn(token, ...args));
         if (!updated) return null;
         onSuccess?.(updated);
         return updated;
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Failed to start milestone.';
-        setError(msg);
-        throw err;
+        setError(err instanceof Error ? err.message : fallbackErrorMessage);
+        return null;
       } finally {
         setPending(false);
       }
     },
-    [onSuccess, withAccessToken],
+    [fallbackErrorMessage, onSuccess, requestFn, withAccessToken],
   );
 
   return { mutate, pending, error };
+}
+
+export function useStartMilestone(onSuccess?: (updated: MilestoneDetail) => void) {
+  return useMilestoneMutation<[milestoneId: string, body?: StartMilestoneInput]>(
+    startMilestoneRequest,
+    'Failed to start milestone.',
+    onSuccess,
+  );
 }
 
 export function useSubmitMilestone(onSuccess?: (updated: MilestoneDetail) => void) {
-  const { withAccessToken } = useAuthRedirect();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const mutate = useCallback(
-    async (milestoneId: string, body: SubmitMilestoneInput) => {
-      setPending(true);
-      setError(null);
-      try {
-        const updated = await withAccessToken((token) =>
-          submitMilestoneRequest(token, milestoneId, body),
-        );
-        if (!updated) return null;
-        onSuccess?.(updated);
-        return updated;
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Failed to submit deliverable.';
-        setError(msg);
-        throw err;
-      } finally {
-        setPending(false);
-      }
-    },
-    [onSuccess, withAccessToken],
+  return useMilestoneMutation<[milestoneId: string, body: SubmitMilestoneInput]>(
+    submitMilestoneRequest,
+    'Failed to submit deliverable.',
+    onSuccess,
   );
-
-  return { mutate, pending, error };
 }
 
 export function useReviewMilestone(onSuccess?: (updated: MilestoneDetail) => void) {
-  const { withAccessToken } = useAuthRedirect();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const mutate = useCallback(
-    async (milestoneId: string, body: ReviewMilestoneInput) => {
-      setPending(true);
-      setError(null);
-      try {
-        const updated = await withAccessToken((token) =>
-          reviewMilestoneRequest(token, milestoneId, body),
-        );
-        if (!updated) return null;
-        onSuccess?.(updated);
-        return updated;
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Failed to submit review.';
-        setError(msg);
-        throw err;
-      } finally {
-        setPending(false);
-      }
-    },
-    [onSuccess, withAccessToken],
+  return useMilestoneMutation<[milestoneId: string, body: ReviewMilestoneInput]>(
+    reviewMilestoneRequest,
+    'Failed to submit review.',
+    onSuccess,
   );
-
-  return { mutate, pending, error };
 }

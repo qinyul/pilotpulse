@@ -85,8 +85,8 @@ export const reviewMilestoneSchema = z
       .optional(),
   })
   .superRefine((data, ctx) => {
-    const trimmed = data.note?.trim() ?? '';
-    if (data.decision === 'REVISION' && trimmed.length < MILESTONE_REVISION_NOTE_MIN_LENGTH) {
+    const note = data.note ?? '';
+    if (data.decision === 'REVISION' && note.length < MILESTONE_REVISION_NOTE_MIN_LENGTH) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['note'],
@@ -96,7 +96,7 @@ export const reviewMilestoneSchema = z
   })
   .transform((data) => ({
     decision: data.decision,
-    note: data.note && data.note.trim().length > 0 ? data.note.trim() : undefined,
+    note: data.note && data.note.length > 0 ? data.note : undefined,
   }));
 
 export type StartMilestoneInput = z.input<typeof startMilestoneSchema>;

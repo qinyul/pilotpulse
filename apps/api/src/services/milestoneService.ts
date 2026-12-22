@@ -15,10 +15,26 @@ type RawMilestoneWithLogs = NonNullable<
   Awaited<ReturnType<typeof milestoneRepository.findById>>
 >;
 
-function attachLatestRevisionFeedback(milestone: RawMilestoneWithLogs) {
-  const latestRevision = milestone.activityLogs.find(
-    (log) => log.newStatus === MilestoneStatus.REVISION && log.note,
-  );
+function findLatestRevisionLog(logs: RawMilestoneWithLogs['activityLogs']) {
+  let latest: RawMilestoneWithLogs['activityLogs'][number] | null = null;
+  let latestMs = -Infinity;
+
+  for (const log of logs) {
+    if (log.newStatus !== MilestoneStatus.REVISION || !log.note) {
+      continue;
+    }
+    const ts = new Date(log.createdAt).getTime();
+    if (ts >= latestMs) {
+      latestMs = ts;
+      latest = log;
+    }
+  }
+
+  return latest;
+}
+
+export function attachLatestRevisionFeedback(milestone: RawMilestoneWithLogs) {
+  const latestRevision = findLatestRevisionLog(milestone.activityLogs);
 
   return {
     ...milestone,

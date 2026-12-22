@@ -94,6 +94,7 @@ vi.mock("../src/lib/prisma", async (importOriginal) => {
 
 import { createApp } from "../src/app";
 import { clearPermissionCache } from "../src/middleware/auth";
+import { attachLatestRevisionFeedback } from "../src/services/milestoneService";
 
 const MILESTONE_ID = "11111111-1111-4111-8111-111111111111";
 const PILOT_ID = "22222222-2222-4222-8222-222222222222";
@@ -161,6 +162,68 @@ describe("PP-117: Shared Milestone FSM & Zod Validation", () => {
       decision: "APPROVED",
       note: undefined,
     });
+  });
+
+  it("selects the newest REVISION note even when activityLogs are passed in ascending (ASC) order", () => {
+    const result = attachLatestRevisionFeedback({
+      id: MILESTONE_ID,
+      orgId: ORG_ID,
+      pilotId: PILOT_ID,
+      assignedTalentId: TALENT_PROFILE_ID,
+      title: "Milestone 1",
+      description: null,
+      deliverableUrl: null,
+      dueDate: null,
+      estimatedHours: 8,
+      loggedHours: 0,
+      status: MilestoneStatus.REVISION,
+      completedAt: null,
+      createdAt: new Date("2026-12-18T00:00:00.000Z"),
+      updatedAt: new Date("2026-12-20T00:00:00.000Z"),
+      activityLogs: [
+        {
+          id: "log-old",
+          orgId: ORG_ID,
+          pilotId: PILOT_ID,
+          milestoneId: MILESTONE_ID,
+          actorId: "user-client-1",
+          hoursLogged: 0,
+          note: "First older revision note",
+          deliverableUrl: null,
+          previousStatus: MilestoneStatus.SUBMITTED,
+          newStatus: MilestoneStatus.REVISION,
+          createdAt: new Date("2026-12-19T08:00:00.000Z"),
+          actor: {
+            id: "user-client-1",
+            fullName: "Client Old",
+            role: UserRole.CLIENT,
+          },
+        },
+        {
+          id: "log-new",
+          orgId: ORG_ID,
+          pilotId: PILOT_ID,
+          milestoneId: MILESTONE_ID,
+          actorId: "user-client-2",
+          hoursLogged: 0,
+          note: "Newest revision note from ASC list",
+          deliverableUrl: null,
+          previousStatus: MilestoneStatus.SUBMITTED,
+          newStatus: MilestoneStatus.REVISION,
+          createdAt: new Date("2026-12-20T12:00:00.000Z"),
+          actor: {
+            id: "user-client-2",
+            fullName: "Client New",
+            role: UserRole.CLIENT,
+          },
+        },
+      ],
+    } as unknown as Parameters<typeof attachLatestRevisionFeedback>[0]);
+
+    expect(result.latestRevisionNote).toBe(
+      "Newest revision note from ASC list",
+    );
+    expect(result.latestRevisionBy).toBe("Client New");
   });
 });
 

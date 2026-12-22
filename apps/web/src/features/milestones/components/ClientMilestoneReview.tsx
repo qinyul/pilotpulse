@@ -31,20 +31,24 @@ export function ClientMilestoneReview({
   const canRequestRevision = trimmedNote.length >= MILESTONE_REVISION_NOTE_MIN_LENGTH;
 
   async function handleApprove() {
-    await onReview(milestone.id, {
+    const updated = await onReview(milestone.id, {
       decision: 'APPROVED',
       note: trimmedNote.length > 0 ? trimmedNote : undefined,
     });
-    setNote('');
+    if (updated) {
+      setNote('');
+    }
   }
 
   async function handleRequestRevision() {
     if (!canRequestRevision) return;
-    await onReview(milestone.id, {
+    const updated = await onReview(milestone.id, {
       decision: 'REVISION',
       note: trimmedNote,
     });
-    setNote('');
+    if (updated) {
+      setNote('');
+    }
   }
 
   return (
