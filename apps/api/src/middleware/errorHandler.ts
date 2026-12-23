@@ -22,7 +22,12 @@ function hasPostgresSqlState(err: unknown, sqlState: string): boolean {
   if (dbErr.code === sqlState) return true;
   if (dbErr.meta?.code === sqlState) return true;
   if (dbErr.meta?.driverAdapterError?.cause?.originalCode === sqlState) return true;
-  if (typeof dbErr.message === 'string' && dbErr.message.includes(sqlState)) return true;
+  if (
+    typeof dbErr.message === 'string' &&
+    new RegExp(`\\b${sqlState}\\b`).test(dbErr.message)
+  ) {
+    return true;
+  }
 
   return false;
 }

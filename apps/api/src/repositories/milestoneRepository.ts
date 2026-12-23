@@ -270,16 +270,18 @@ export const milestoneRepository = {
         );
       }
 
-      const capHours = Number(milestone.estimated_hours);
-      const currentLoggedHours = Number(milestone.logged_hours);
+      const capCents = Math.round(Number(milestone.estimated_hours) * 100);
+      const currentCents = Math.round(Number(milestone.logged_hours) * 100);
+      const incomingCents = Math.round(params.hoursLogged * 100);
       let resolvedEntryType: MilestoneActivityEntryType;
 
       if (params.category === "NON_BILLABLE") {
         resolvedEntryType = MilestoneActivityEntryType.NON_BILLABLE;
-      } else if (capHours > 0 && currentLoggedHours + params.hoursLogged > capHours) {
+      } else if (capCents > 0 && currentCents + incomingCents > capCents) {
         resolvedEntryType = MilestoneActivityEntryType.OVER_CAP_PENDING;
-        const remaining = Math.max(0, Math.round((capHours - currentLoggedHours) * 100) / 100);
-        if (!params.note || params.note.length < MILESTONE_REVISION_NOTE_MIN_LENGTH) {
+        const remaining = Math.max(0, (capCents - currentCents) / 100);
+        const trimmedNoteLength = params.note?.trim().length ?? 0;
+        if (trimmedNoteLength < MILESTONE_REVISION_NOTE_MIN_LENGTH) {
           throw new AppError(
             400,
             "OVER_CAP_NOTE_REQUIRED",

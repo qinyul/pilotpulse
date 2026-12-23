@@ -128,6 +128,15 @@ describe('PP-118: Shared Hours Ledger Schema & Cap Calculator', () => {
       logMilestoneHoursSchema.parse({ hoursLogged: 2, loggedDate: '2026-02-30' }),
     ).toThrow();
 
+    for (const validHours of [1.15, 2.3, 4.15, 8.2]) {
+      expect(
+        logMilestoneHoursSchema.parse({
+          hoursLogged: validHours,
+          loggedDate: '2026-12-22',
+        }).hoursLogged,
+      ).toBe(validHours);
+    }
+
     expect(
       logMilestoneHoursSchema.parse({
         category: 'NON_BILLABLE',
@@ -558,5 +567,52 @@ describe('PP-118: Hours Logging & Pilot Ledger Summary Endpoints', () => {
     expect(after.utilizationPercent).toBe(before.utilizationPercent);
     expect(after.warningLevel).toBe(before.warningLevel);
     expect(after.warningLevel).toBe('OK');
+  });
+
+  it('allows ADMIN to log hours without requiring a talentProfile ownership match and handles exact-cap floats (0.1 + 0.2 === 0.3)', async () => {
+    getUserMock.mockResolvedValue({
+      data: { user: { id: 'supa-admin-1', email: 'admin@pilotpulse.dev' } },
+      error: null,
+    });
+    findUniqueUserMock.mockResolvedValue({
+      id: 'user-admin-1',
+      supabaseUserId: 'supa-admin-1',
+      email: 'admin@pilotpulse.dev',
+      role: UserRole.ADMIN,
+      organizationId: null,
+    });
+    findManyRolePermissionsMock.mockResolvedValue([{ permission: 'system.admin_all' }]);
+
+    txQueryRawMock.mockResolvedValue([
+      {
+        id: MILESTONE_ID,
+        org_id: ORG_ID,
+        pilot_id: PILOT_ID,
+        assigned_talent_id: TALENT_PROFILE_ID,
+        status: MilestoneStatus.IN_PROGRESS,
+        estimated_hours: '0.30',
+        logged_hours: '0.10',
+        non_billable_hours: '0.00',
+      },
+    ]);
+    txActivityAggregateMock.mockResolvedValue({ _sum: { hoursLogged: 0 } });
+    txMilestoneFindUniqueOrThrowMock.mockResolvedValue({
+      id: MILESTONE_ID,
+      estimatedHours: '0.30',
+      loggedHours: '0.30',
+      nonBillableHours: '0.00',
+      activityLogs: [],
+    });
+
+    const app = createApp();
+    const res = await request(app)
+      .post(`/api/milestones/${MILESTONE_ID}/hours`)
+      .set('Authorization', 'Bearer admin-token')
+      .send({ category: 'BILLABLE', hoursLogged: 0.2, loggedDate: '2026-12-22' });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.entryType).toBe(MilestoneActivityEntryType.BILLABLE);
+    expect(res.body.data.capSummary.warningLevel).toBe('CAP_REACHED');
+    expect(txTalentFindUniqueMock).not.toHaveBeenCalled();
   });
 });

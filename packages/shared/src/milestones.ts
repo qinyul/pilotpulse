@@ -20,7 +20,7 @@ export type MilestoneReviewDecision = 'APPROVED' | 'REVISION';
 
 export const MILESTONE_REVISION_NOTE_MIN_LENGTH = 5;
 export const MILESTONE_NOTE_MAX_LENGTH = 2000;
-export const MILESTONE_HOURS_MIN = 0.25;
+export const MILESTONE_HOURS_MIN = 0.01;
 export const MILESTONE_HOURS_MAX_PER_ENTRY = 24;
 export const HOURS_CAP_WARNING_RATIO = 0.8;
 export const HOURS_CAP_REACHED_RATIO = 1.0;
@@ -122,13 +122,13 @@ export const logMilestoneHoursSchema = z.object({
   hoursLogged: z
     .number({ invalid_type_error: 'hoursLogged must be a number' })
     .finite('hoursLogged must be a finite number')
-    .gt(0, 'hoursLogged must be greater than 0')
+    .min(MILESTONE_HOURS_MIN, `hoursLogged must be at least ${MILESTONE_HOURS_MIN}`)
     .max(
       MILESTONE_HOURS_MAX_PER_ENTRY,
       `hoursLogged cannot exceed ${MILESTONE_HOURS_MAX_PER_ENTRY} hours per entry`,
     )
     .refine(
-      (val) => Math.round(val * 100) === val * 100,
+      (val) => Math.abs(val * 100 - Math.round(val * 100)) < 1e-9,
       'hoursLogged must have at most 2 decimal places',
     ),
   loggedDate: z
