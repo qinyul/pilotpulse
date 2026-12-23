@@ -39,7 +39,8 @@ const SHARED_CONSTANTS = {
       "transition": "/api/pilots/:id/status",
       "sla": "/api/pilots/:id/sla",
       "assignments": "/api/pilots/:id/assignments",
-      "milestones": "/api/pilots/:id/milestones"
+      "milestones": "/api/pilots/:id/milestones",
+      "hours_summary": "/api/pilots/:id/hours-summary"
     },
     "users": {
       "me": "/api/users/me"
@@ -53,7 +54,8 @@ const SHARED_CONSTANTS = {
       "by_id": "/api/milestones/:id",
       "start": "/api/milestones/:id/start",
       "submit": "/api/milestones/:id/submit",
-      "review": "/api/milestones/:id/review"
+      "review": "/api/milestones/:id/review",
+      "hours": "/api/milestones/:id/hours"
     }
   },
   "permissions": {
@@ -72,7 +74,8 @@ const SHARED_CONSTANTS = {
     "talent_assigned": "TALENT_ASSIGNED",
     "sla_breach_warning": "SLA_BREACH_WARNING",
     "milestone_status_changed": "MILESTONE_STATUS_CHANGED",
-    "milestone_activity_logged": "MILESTONE_ACTIVITY_LOGGED"
+    "milestone_activity_logged": "MILESTONE_ACTIVITY_LOGGED",
+    "milestone_hours_logged": "MILESTONE_HOURS_LOGGED"
   },
   "milestone_statuses": {
     "PENDING": "PENDING",

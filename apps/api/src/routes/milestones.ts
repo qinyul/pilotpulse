@@ -70,3 +70,20 @@ milestonesRouter.post(
     }
   },
 );
+
+milestonesRouter.post(
+  '/:id/hours',
+  requirePermission(PERMISSIONS.milestones_update),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await milestoneService.logMilestoneHours(
+        req.user!,
+        String(req.params.id),
+        req.body,
+      );
+      res.status(201).json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  },
+);

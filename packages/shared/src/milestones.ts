@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { UserRole } from '../types';
+import { isValidIsoDateString } from './schemas/pilot-intake';
 
 export type MilestoneStatus =
   | 'PENDING'
@@ -19,6 +20,13 @@ export type MilestoneReviewDecision = 'APPROVED' | 'REVISION';
 
 export const MILESTONE_REVISION_NOTE_MIN_LENGTH = 5;
 export const MILESTONE_NOTE_MAX_LENGTH = 2000;
+export const MILESTONE_HOURS_MIN = 0.25;
+export const MILESTONE_HOURS_MAX_PER_ENTRY = 24;
+export const HOURS_CAP_WARNING_RATIO = 0.8;
+export const HOURS_CAP_REACHED_RATIO = 1.0;
+
+export type BudgetCapWarningLevel = 'OK' | 'WARNING_80' | 'CAP_REACHED' | 'OVER_CAP';
+export type MilestoneHoursCategory = 'BILLABLE' | 'NON_BILLABLE';
 
 export const MILESTONE_TRANSITIONS_BY_ROLE: Record<
   UserRole,
@@ -108,6 +116,116 @@ export const reviewMilestoneSchema = z
 export type StartMilestoneInput = z.input<typeof startMilestoneSchema>;
 export type SubmitMilestoneInput = z.input<typeof submitMilestoneSchema>;
 export type ReviewMilestoneInput = z.input<typeof reviewMilestoneSchema>;
+
+export const logMilestoneHoursSchema = z.object({
+  category: z.enum(['BILLABLE', 'NON_BILLABLE']).default('BILLABLE'),
+  hoursLogged: z
+    .number({ invalid_type_error: 'hoursLogged must be a number' })
+    .finite('hoursLogged must be a finite number')
+    .gt(0, 'hoursLogged must be greater than 0')
+    .max(
+      MILESTONE_HOURS_MAX_PER_ENTRY,
+      `hoursLogged cannot exceed ${MILESTONE_HOURS_MAX_PER_ENTRY} hours per entry`,
+    )
+    .refine(
+      (val) => Math.round(val * 100) === val * 100,
+      'hoursLogged must have at most 2 decimal places',
+    ),
+  loggedDate: z
+    .string()
+    .trim()
+    .refine(isValidIsoDateString, 'loggedDate must be a valid YYYY-MM-DD date'),
+  note: optionalNoteSchema,
+});
+
+export type LogMilestoneHoursInput = z.input<typeof logMilestoneHoursSchema>;
+
+export interface MilestoneCapSummary {
+  estimatedHours: number;
+  billableHours: number;
+  nonBillableHours: number;
+  overCapPendingHours: number;
+  remainingBillableHours: number;
+  utilizationPercent: number;
+  warningLevel: BudgetCapWarningLevel;
+}
+
+export interface PilotMilestoneCapSummary extends MilestoneCapSummary {
+  milestoneId: string;
+  title: string;
+  status: MilestoneStatus;
+}
+
+export interface PilotHoursLedgerSummary {
+  pilotId: string;
+  capHours: number;
+  totalBillableHours: number;
+  totalNonBillableHours: number;
+  totalOverCapPendingHours: number;
+  remainingBillableHours: number;
+  utilizationPercent: number;
+  warningLevel: BudgetCapWarningLevel;
+  hasPendingOverCap: boolean;
+  pendingOverCapMilestoneCount: number;
+  milestones: PilotMilestoneCapSummary[];
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function deriveBudgetCapWarningLevel(
+  capHours: number,
+  billableHours: number,
+  overCapPendingHours: number,
+  includePendingOverCap: boolean,
+): BudgetCapWarningLevel {
+  if (includePendingOverCap && overCapPendingHours > 0) {
+    return 'OVER_CAP';
+  }
+  if (capHours > 0 && billableHours > capHours) {
+    return 'OVER_CAP';
+  }
+  if (capHours > 0 && billableHours / capHours >= HOURS_CAP_REACHED_RATIO) {
+    return 'CAP_REACHED';
+  }
+  if (capHours > 0 && billableHours / capHours >= HOURS_CAP_WARNING_RATIO) {
+    return 'WARNING_80';
+  }
+  return 'OK';
+}
+
+export function calculateBudgetCapSummary(params: {
+  capHours: number;
+  billableHours: number;
+  nonBillableHours: number;
+  overCapPendingHours: number;
+  includePendingOverCap?: boolean;
+}): MilestoneCapSummary {
+  const capHours = round2(Math.max(0, params.capHours));
+  const billableHours = round2(Math.max(0, params.billableHours));
+  const nonBillableHours = round2(Math.max(0, params.nonBillableHours));
+  const overCapPendingHours = round2(Math.max(0, params.overCapPendingHours));
+
+  const remainingBillableHours = Math.max(0, round2(capHours - billableHours));
+  const utilizationPercent = capHours > 0 ? round2((billableHours / capHours) * 100) : 0;
+  const warningLevel = deriveBudgetCapWarningLevel(
+    capHours,
+    billableHours,
+    overCapPendingHours,
+    params.includePendingOverCap ?? true,
+  );
+
+  return {
+    estimatedHours: capHours,
+    billableHours,
+    nonBillableHours,
+    overCapPendingHours,
+    remainingBillableHours,
+    utilizationPercent,
+    warningLevel,
+  };
+}
 
 export interface MilestoneActivityLogItem {
   id: string;

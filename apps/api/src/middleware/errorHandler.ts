@@ -15,16 +15,24 @@ export class AppError extends Error {
   }
 }
 
-function isPostgresInsufficientPrivilege(err: unknown): boolean {
+function hasPostgresSqlState(err: unknown, sqlState: string): boolean {
   if (!err || typeof err !== 'object') return false;
   const dbErr = err as DatabaseErrorLike;
 
-  if (dbErr.code === '42501') return true;
-  if (dbErr.meta?.code === '42501') return true;
-  if (dbErr.meta?.driverAdapterError?.cause?.originalCode === '42501') return true;
-  if (typeof dbErr.message === 'string' && dbErr.message.includes('42501')) return true;
+  if (dbErr.code === sqlState) return true;
+  if (dbErr.meta?.code === sqlState) return true;
+  if (dbErr.meta?.driverAdapterError?.cause?.originalCode === sqlState) return true;
+  if (typeof dbErr.message === 'string' && dbErr.message.includes(sqlState)) return true;
 
   return false;
+}
+
+function isPostgresInsufficientPrivilege(err: unknown): boolean {
+  return hasPostgresSqlState(err, '42501');
+}
+
+function isPostgresCheckViolation(err: unknown): boolean {
+  return hasPostgresSqlState(err, '23514');
 }
 
 function isPrismaNotFound(err: unknown): boolean {
@@ -53,6 +61,16 @@ export function errorHandler(
         code: 'VALIDATION_ERROR',
         message: 'Request validation failed',
         details: err.flatten().fieldErrors,
+      },
+    });
+    return;
+  }
+
+  if (isPostgresCheckViolation(err)) {
+    res.status(400).json({
+      error: {
+        code: 'CHECK_CONSTRAINT_VIOLATION',
+        message: 'Input violates a database integrity constraint',
       },
     });
     return;

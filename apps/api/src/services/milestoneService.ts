@@ -1,8 +1,13 @@
 import { MilestoneStatus } from '@prisma/client';
 import {
+  calculateBudgetCapSummary,
+  logMilestoneHoursSchema,
   reviewMilestoneSchema,
   startMilestoneSchema,
   submitMilestoneSchema,
+  type MilestoneStatus as SharedMilestoneStatus,
+  type PilotHoursLedgerSummary,
+  type PilotMilestoneCapSummary,
 } from '@pilotpulse/shared';
 import { z } from 'zod';
 import { AppError } from '../middleware/errorHandler';
@@ -104,5 +109,96 @@ export const milestoneService = {
       note,
     });
     return attachLatestRevisionFeedback(updated);
+  },
+
+  async logMilestoneHours(user: AuthUser, rawMilestoneId: string, rawBody: unknown) {
+    const milestoneId = uuidParamSchema.parse(rawMilestoneId);
+    const { category, hoursLogged, loggedDate, note } = logMilestoneHoursSchema.parse(rawBody);
+
+    const result = await milestoneRepository.logHoursAtomic(user.supabaseUserId, {
+      milestoneId,
+      category,
+      hoursLogged,
+      loggedDate,
+      note,
+      actorId: user.sub,
+      actorRole: user.role,
+    });
+
+    const capSummary = calculateBudgetCapSummary({
+      capHours: Number(result.milestone.estimatedHours),
+      billableHours: Number(result.milestone.loggedHours),
+      nonBillableHours: Number(result.milestone.nonBillableHours),
+      overCapPendingHours: result.overCapPendingHours,
+    });
+
+    return {
+      milestone: attachLatestRevisionFeedback(result.milestone),
+      entryType: result.entryType,
+      capSummary,
+    };
+  },
+
+  async getPilotHoursSummary(
+    user: AuthUser,
+    rawPilotId: string,
+  ): Promise<PilotHoursLedgerSummary> {
+    const pilotId = uuidParamSchema.parse(rawPilotId);
+    const { pilot, milestones, overCapByMilestone } =
+      await milestoneRepository.getPilotHoursLedger(user.supabaseUserId, pilotId);
+
+    let totalBillableHours = 0;
+    let totalNonBillableHours = 0;
+    let totalOverCapPendingHours = 0;
+    let pendingOverCapMilestoneCount = 0;
+
+    const milestoneSummaries: PilotMilestoneCapSummary[] = milestones.map((m) => {
+      const billableHours = Number(m.loggedHours);
+      const nonBillableHours = Number(m.nonBillableHours);
+      const overCapPendingHours = overCapByMilestone.get(m.id) ?? 0;
+
+      totalBillableHours += billableHours;
+      totalNonBillableHours += nonBillableHours;
+      totalOverCapPendingHours += overCapPendingHours;
+      if (overCapPendingHours > 0) {
+        pendingOverCapMilestoneCount += 1;
+      }
+
+      const summary = calculateBudgetCapSummary({
+        capHours: Number(m.estimatedHours),
+        billableHours,
+        nonBillableHours,
+        overCapPendingHours,
+      });
+
+      return {
+        milestoneId: m.id,
+        title: m.title,
+        status: m.status as SharedMilestoneStatus,
+        ...summary,
+      };
+    });
+
+    const pilotCapSummary = calculateBudgetCapSummary({
+      capHours: Number(pilot.budgetHours),
+      billableHours: totalBillableHours,
+      nonBillableHours: totalNonBillableHours,
+      overCapPendingHours: totalOverCapPendingHours,
+      includePendingOverCap: false,
+    });
+
+    return {
+      pilotId: pilot.id,
+      capHours: pilotCapSummary.estimatedHours,
+      totalBillableHours: pilotCapSummary.billableHours,
+      totalNonBillableHours: pilotCapSummary.nonBillableHours,
+      totalOverCapPendingHours: pilotCapSummary.overCapPendingHours,
+      remainingBillableHours: pilotCapSummary.remainingBillableHours,
+      utilizationPercent: pilotCapSummary.utilizationPercent,
+      warningLevel: pilotCapSummary.warningLevel,
+      hasPendingOverCap: pilotCapSummary.overCapPendingHours > 0,
+      pendingOverCapMilestoneCount,
+      milestones: milestoneSummaries,
+    };
   },
 };

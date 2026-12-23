@@ -7,7 +7,9 @@ import {
 import {
   AUDIT_ACTIONS,
   AUDIT_ENTITY_TYPES,
+  MILESTONE_REVISION_NOTE_MIN_LENGTH,
   getAllowedMilestoneTransitions,
+  type MilestoneHoursCategory,
   type MilestoneStatus as SharedMilestoneStatus,
 } from "@pilotpulse/shared";
 import { withUserRls } from "../lib/prisma";
@@ -206,6 +208,196 @@ export const milestoneRepository = {
         where: { id: milestone.id },
         select: milestoneSelect,
       });
+    });
+  },
+
+  async logHoursAtomic(
+    supabaseUserId: string,
+    params: {
+      milestoneId: string;
+      category: MilestoneHoursCategory;
+      hoursLogged: number;
+      loggedDate: string;
+      note?: string;
+      actorId: string;
+      actorRole: UserRole;
+    },
+  ) {
+    return withUserRls(supabaseUserId, async (tx) => {
+      const lockedRows = await tx.$queryRaw<
+        Array<{
+          id: string;
+          org_id: string;
+          pilot_id: string;
+          assigned_talent_id: string | null;
+          status: MilestoneStatus;
+          estimated_hours: Prisma.Decimal | string | number;
+          logged_hours: Prisma.Decimal | string | number;
+          non_billable_hours: Prisma.Decimal | string | number;
+        }>
+      >`SELECT id, org_id, pilot_id, assigned_talent_id, status, estimated_hours, logged_hours, non_billable_hours FROM public.milestones WHERE id = ${params.milestoneId}::uuid FOR UPDATE`;
+
+      const milestone = lockedRows[0];
+      if (!milestone) {
+        throw new AppError(404, "NOT_FOUND", "Milestone not found");
+      }
+
+      if (params.actorRole === UserRole.TALENT) {
+        const talentProfile = await tx.talentProfile.findUnique({
+          where: { userId: params.actorId },
+          select: { id: true },
+        });
+        if (
+          !talentProfile ||
+          milestone.assigned_talent_id !== talentProfile.id
+        ) {
+          throw new AppError(
+            403,
+            "FORBIDDEN",
+            "Only the assigned talent can log hours on this milestone",
+          );
+        }
+      }
+
+      if (
+        milestone.status === MilestoneStatus.APPROVED ||
+        milestone.status === MilestoneStatus.COMPLETED
+      ) {
+        throw new AppError(
+          409,
+          "MILESTONE_LOCKED_FOR_HOURS",
+          "Cannot log hours on an approved or completed milestone",
+        );
+      }
+
+      const capHours = Number(milestone.estimated_hours);
+      const currentLoggedHours = Number(milestone.logged_hours);
+      let resolvedEntryType: MilestoneActivityEntryType;
+
+      if (params.category === "NON_BILLABLE") {
+        resolvedEntryType = MilestoneActivityEntryType.NON_BILLABLE;
+      } else if (capHours > 0 && currentLoggedHours + params.hoursLogged > capHours) {
+        resolvedEntryType = MilestoneActivityEntryType.OVER_CAP_PENDING;
+        const remaining = Math.max(0, Math.round((capHours - currentLoggedHours) * 100) / 100);
+        if (!params.note || params.note.length < MILESTONE_REVISION_NOTE_MIN_LENGTH) {
+          throw new AppError(
+            400,
+            "OVER_CAP_NOTE_REQUIRED",
+            `Logging ${params.hoursLogged}h exceeds the remaining billable cap (${remaining}h). A variance note of at least ${MILESTONE_REVISION_NOTE_MIN_LENGTH} characters is required.`,
+          );
+        }
+      } else {
+        resolvedEntryType = MilestoneActivityEntryType.BILLABLE;
+      }
+
+      if (resolvedEntryType === MilestoneActivityEntryType.BILLABLE) {
+        await tx.milestone.update({
+          where: { id: milestone.id },
+          data: { loggedHours: { increment: params.hoursLogged } },
+        });
+      } else if (resolvedEntryType === MilestoneActivityEntryType.NON_BILLABLE) {
+        await tx.milestone.update({
+          where: { id: milestone.id },
+          data: { nonBillableHours: { increment: params.hoursLogged } },
+        });
+      }
+
+      await tx.milestoneActivityLog.create({
+        data: {
+          orgId: milestone.org_id,
+          pilotId: milestone.pilot_id,
+          milestoneId: milestone.id,
+          actorId: params.actorId,
+          entryType: resolvedEntryType,
+          hoursLogged: params.hoursLogged,
+          loggedDate: new Date(`${params.loggedDate}T00:00:00.000Z`),
+          note: params.note ?? null,
+          previousStatus: null,
+          newStatus: null,
+          deliverableUrl: null,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          entityType: AUDIT_ENTITY_TYPES.milestone,
+          entityId: milestone.id,
+          action: AUDIT_ACTIONS.milestone_hours_logged,
+          actorId: params.actorId,
+          metadata: {
+            pilotId: milestone.pilot_id,
+            entryType: resolvedEntryType,
+            hoursLogged: params.hoursLogged,
+            loggedDate: params.loggedDate,
+            note: params.note ?? null,
+            actorRole: params.actorRole,
+          },
+        },
+      });
+
+      const pendingAgg = await tx.milestoneActivityLog.aggregate({
+        where: {
+          milestoneId: milestone.id,
+          entryType: MilestoneActivityEntryType.OVER_CAP_PENDING,
+        },
+        _sum: { hoursLogged: true },
+      });
+
+      const refreshed = await tx.milestone.findUniqueOrThrow({
+        where: { id: milestone.id },
+        select: milestoneSelect,
+      });
+
+      return {
+        milestone: refreshed,
+        entryType: resolvedEntryType,
+        overCapPendingHours: Number(pendingAgg._sum.hoursLogged ?? 0),
+      };
+    });
+  },
+
+  async getPilotHoursLedger(supabaseUserId: string, pilotId: string) {
+    return withUserRls(supabaseUserId, async (tx) => {
+      const pilot = await tx.pilotRequest.findUnique({
+        where: { id: pilotId },
+        select: { id: true, budgetHours: true },
+      });
+
+      if (!pilot) {
+        throw new AppError(404, "NOT_FOUND", "Pilot request not found");
+      }
+
+      const milestones = await tx.milestone.findMany({
+        where: { pilotId },
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          estimatedHours: true,
+          loggedHours: true,
+          nonBillableHours: true,
+        },
+        orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }],
+      });
+
+      const grouped = await tx.milestoneActivityLog.groupBy({
+        by: ["milestoneId"],
+        where: {
+          pilotId,
+          entryType: MilestoneActivityEntryType.OVER_CAP_PENDING,
+        },
+        _sum: { hoursLogged: true },
+      });
+
+      const overCapByMilestone = new Map<string, number>();
+      for (const row of grouped) {
+        overCapByMilestone.set(
+          row.milestoneId,
+          Number(row._sum.hoursLogged ?? 0),
+        );
+      }
+
+      return { pilot, milestones, overCapByMilestone };
     });
   },
 };

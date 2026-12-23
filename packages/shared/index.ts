@@ -31,23 +31,35 @@ export {
 } from './src/schemas/pilot-intake';
 
 export {
+  HOURS_CAP_REACHED_RATIO,
+  HOURS_CAP_WARNING_RATIO,
+  MILESTONE_HOURS_MAX_PER_ENTRY,
+  MILESTONE_HOURS_MIN,
   MILESTONE_NOTE_MAX_LENGTH,
   MILESTONE_REVISION_NOTE_MIN_LENGTH,
   MILESTONE_TRANSITIONS_BY_ROLE,
+  calculateBudgetCapSummary,
   canTransitionMilestone,
   deliverableUrlSchema,
   getAllowedMilestoneTransitions,
+  logMilestoneHoursSchema,
   reviewMilestoneSchema,
   startMilestoneSchema,
   submitMilestoneSchema,
 } from './src/milestones';
 
 export type {
+  BudgetCapWarningLevel,
+  LogMilestoneHoursInput,
   MilestoneActivityEntryType,
   MilestoneActivityLogItem,
+  MilestoneCapSummary,
   MilestoneDetail,
+  MilestoneHoursCategory,
   MilestoneReviewDecision,
   MilestoneStatus,
+  PilotHoursLedgerSummary,
+  PilotMilestoneCapSummary,
   ReviewMilestoneInput,
   StartMilestoneInput,
   SubmitMilestoneInput,

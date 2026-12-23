@@ -91,3 +91,19 @@ pilotsRouter.get(
     }
   },
 );
+
+pilotsRouter.get(
+  '/:id/hours-summary',
+  requirePermission(PERMISSIONS.milestones_read),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const summary = await milestoneService.getPilotHoursSummary(
+        req.user!,
+        String(req.params.id),
+      );
+      res.status(200).json({ data: summary });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
