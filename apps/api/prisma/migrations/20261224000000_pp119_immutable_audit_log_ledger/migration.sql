@@ -7,7 +7,8 @@ ALTER TABLE public.audit_logs
   ADD COLUMN IF NOT EXISTS actor_role text NULL,
   ADD COLUMN IF NOT EXISTS previous_state jsonb NULL,
   ADD COLUMN IF NOT EXISTS new_state jsonb NULL,
-  ADD COLUMN IF NOT EXISTS ip_address varchar(45) NULL;
+  ADD COLUMN IF NOT EXISTS ip_address varchar(45) NULL,
+  ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb;
 
 DO $$
 BEGIN
@@ -25,18 +26,35 @@ END $$;
 -- ============================================================================
 -- 2. One-time backfill for actor_role BEFORE attaching immutability trigger
 -- ============================================================================
-UPDATE public.audit_logs al
-SET actor_role = COALESCE(
-  CASE
-    WHEN al.metadata->>'actorRole' IN ('ADMIN', 'CLIENT', 'TALENT', 'SYSTEM')
-      THEN al.metadata->>'actorRole'
-    WHEN UPPER(COALESCE(al.metadata->>'actor_type', '')) = 'SYSTEM'
-      THEN 'SYSTEM'
-    ELSE NULL
-  END,
-  (SELECT u.role::text FROM public.users u WHERE u.id = al.actor_id)
-)
-WHERE al.actor_role IS NULL;
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'audit_logs'
+      AND column_name = 'metadata'
+  ) THEN
+    EXECUTE $sql$
+      UPDATE public.audit_logs al
+      SET actor_role = COALESCE(
+        CASE
+          WHEN al.metadata->>'actorRole' IN ('ADMIN', 'CLIENT', 'TALENT', 'SYSTEM')
+            THEN al.metadata->>'actorRole'
+          WHEN UPPER(COALESCE(al.metadata->>'actor_type', '')) = 'SYSTEM'
+            THEN 'SYSTEM'
+          ELSE NULL
+        END,
+        (SELECT u.role::text FROM public.users u WHERE u.id = al.actor_id)
+      )
+      WHERE al.actor_role IS NULL
+    $sql$;
+  ELSE
+    UPDATE public.audit_logs al
+    SET actor_role = (SELECT u.role::text FROM public.users u WHERE u.id = al.actor_id)
+    WHERE al.actor_role IS NULL;
+  END IF;
+END $$;
 
 -- ============================================================================
 -- 3. Composite B-tree indexes for audit queries

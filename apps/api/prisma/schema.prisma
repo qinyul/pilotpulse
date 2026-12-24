@@ -203,9 +203,7 @@ model AuditLog {
 
   actor User @relation(fields: [actorId], references: [id], onDelete: Restrict)
 
-  @@index([entityType, entityId])
   @@index([entityType, entityId, createdAt(sort: Desc)], map: "idx_audit_logs_entity_created")
-  @@index([actorId])
   @@index([actorId, createdAt(sort: Desc)], map: "idx_audit_logs_actor_created")
   @@index([action, createdAt(sort: Desc)], map: "idx_audit_logs_action_created")
   @@map("audit_logs")

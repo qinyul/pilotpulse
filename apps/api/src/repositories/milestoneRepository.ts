@@ -303,16 +303,27 @@ export const milestoneRepository = {
         resolvedEntryType = MilestoneActivityEntryType.BILLABLE;
       }
 
+      const previousLoggedHours = Number(milestone.logged_hours);
+      const previousNonBillableHours = Number(milestone.non_billable_hours);
+      let nextLoggedHours = previousLoggedHours;
+      let nextNonBillableHours = previousNonBillableHours;
+
       if (resolvedEntryType === MilestoneActivityEntryType.BILLABLE) {
-        await tx.milestone.update({
+        const updated = await tx.milestone.update({
           where: { id: milestone.id },
           data: { loggedHours: { increment: params.hoursLogged } },
+          select: { loggedHours: true, nonBillableHours: true },
         });
+        nextLoggedHours = Number(updated.loggedHours);
+        nextNonBillableHours = Number(updated.nonBillableHours);
       } else if (resolvedEntryType === MilestoneActivityEntryType.NON_BILLABLE) {
-        await tx.milestone.update({
+        const updated = await tx.milestone.update({
           where: { id: milestone.id },
           data: { nonBillableHours: { increment: params.hoursLogged } },
+          select: { loggedHours: true, nonBillableHours: true },
         });
+        nextLoggedHours = Number(updated.loggedHours);
+        nextNonBillableHours = Number(updated.nonBillableHours);
       }
 
       await tx.milestoneActivityLog.create({
@@ -330,17 +341,6 @@ export const milestoneRepository = {
           deliverableUrl: null,
         },
       });
-
-      const previousLoggedHours = Number(milestone.logged_hours);
-      const previousNonBillableHours = Number(milestone.non_billable_hours);
-      const nextLoggedHours =
-        resolvedEntryType === MilestoneActivityEntryType.BILLABLE
-          ? Math.round((previousLoggedHours + params.hoursLogged) * 100) / 100
-          : previousLoggedHours;
-      const nextNonBillableHours =
-        resolvedEntryType === MilestoneActivityEntryType.NON_BILLABLE
-          ? Math.round((previousNonBillableHours + params.hoursLogged) * 100) / 100
-          : previousNonBillableHours;
 
       await recordAuditLog(tx, {
         entityType: AUDIT_ENTITY_TYPES.milestone,

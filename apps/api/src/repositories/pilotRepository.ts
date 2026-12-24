@@ -106,7 +106,7 @@ export const pilotRepository = {
       talentProfileId: string;
       matchScore: number;
       actorId: string;
-      actorRole?: UserRole;
+      actorRole: UserRole;
       ipAddress?: string | null;
     },
   ) {
@@ -167,7 +167,7 @@ export const pilotRepository = {
         entityId: params.pilotId,
         action: AUDIT_ACTIONS.talent_assigned,
         actorId: params.actorId,
-        actorRole: params.actorRole ?? UserRole.ADMIN,
+        actorRole: params.actorRole,
         previousState: { status: PilotStatus.CURATING },
         newState: {
           status: PilotStatus.ACTIVE_PILOT,

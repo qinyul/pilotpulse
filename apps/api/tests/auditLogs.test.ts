@@ -205,6 +205,7 @@ describe('PP-119: Immutable Audit Ledger & GET /api/audit-logs', () => {
         non_billable_hours: '1.00',
       },
     ]);
+    txMilestoneUpdateMock.mockResolvedValue({ loggedHours: '6.00', nonBillableHours: '1.00' });
     txActivityAggregateMock.mockResolvedValue({ _sum: { hoursLogged: 0 } });
     txMilestoneFindUniqueOrThrowMock.mockResolvedValue({
       id: MILESTONE_ID,

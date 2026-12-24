@@ -252,6 +252,7 @@ describe('PP-118: Hours Logging & Pilot Ledger Summary Endpoints', () => {
         non_billable_hours: '0.00',
       },
     ]);
+    txMilestoneUpdateMock.mockResolvedValue({ loggedHours: '8.00', nonBillableHours: '0.00' });
     txActivityAggregateMock.mockResolvedValue({ _sum: { hoursLogged: 0 } });
     txMilestoneFindUniqueOrThrowMock.mockResolvedValue({
       id: MILESTONE_ID,
@@ -273,6 +274,7 @@ describe('PP-118: Hours Logging & Pilot Ledger Summary Endpoints', () => {
     expect(txMilestoneUpdateMock).toHaveBeenCalledWith({
       where: { id: MILESTONE_ID },
       data: { loggedHours: { increment: 2 } },
+      select: { loggedHours: true, nonBillableHours: true },
     });
     expect(txAuditCreateMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -298,6 +300,7 @@ describe('PP-118: Hours Logging & Pilot Ledger Summary Endpoints', () => {
         non_billable_hours: '0.00',
       },
     ]);
+    txMilestoneUpdateMock.mockResolvedValue({ loggedHours: '8.00', nonBillableHours: '0.00' });
     txActivityAggregateMock.mockResolvedValue({ _sum: { hoursLogged: 0 } });
     txMilestoneFindUniqueOrThrowMock.mockResolvedValue({
       id: MILESTONE_ID,
@@ -318,6 +321,7 @@ describe('PP-118: Hours Logging & Pilot Ledger Summary Endpoints', () => {
     expect(txMilestoneUpdateMock).toHaveBeenCalledWith({
       where: { id: MILESTONE_ID },
       data: { nonBillableHours: { increment: 1.5 } },
+      select: { loggedHours: true, nonBillableHours: true },
     });
   });
 
@@ -595,6 +599,7 @@ describe('PP-118: Hours Logging & Pilot Ledger Summary Endpoints', () => {
         non_billable_hours: '0.00',
       },
     ]);
+    txMilestoneUpdateMock.mockResolvedValue({ loggedHours: '8.00', nonBillableHours: '0.00' });
     txActivityAggregateMock.mockResolvedValue({ _sum: { hoursLogged: 0 } });
     txMilestoneFindUniqueOrThrowMock.mockResolvedValue({
       id: MILESTONE_ID,
