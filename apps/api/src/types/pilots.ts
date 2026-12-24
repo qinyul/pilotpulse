@@ -1,4 +1,4 @@
-import type { PilotStatus } from '@prisma/client';
+import type { PilotStatus, UserRole } from '@prisma/client';
 
 export interface PilotCreateRecordData {
   organizationId: string;
@@ -16,6 +16,8 @@ export interface PilotCreateRecordData {
 
 export interface PilotAuditRecordData {
   actorId: string;
+  actorRole: UserRole;
+  ipAddress?: string | null;
   status: PilotStatus;
   budgetHours: number;
   durationWeeks: number;

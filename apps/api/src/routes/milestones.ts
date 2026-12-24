@@ -1,5 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { PERMISSIONS } from '@pilotpulse/shared';
+import { extractClientIp } from '../lib/requestContext';
 import { authenticate, requirePermission } from '../middleware/auth';
 import { milestoneService } from '../services/milestoneService';
 
@@ -29,6 +30,7 @@ milestonesRouter.post(
         req.user!,
         String(req.params.id),
         req.body,
+        extractClientIp(req),
       );
       res.status(200).json({ data: milestone });
     } catch (err) {
@@ -46,6 +48,7 @@ milestonesRouter.post(
         req.user!,
         String(req.params.id),
         req.body,
+        extractClientIp(req),
       );
       res.status(200).json({ data: milestone });
     } catch (err) {
@@ -63,6 +66,7 @@ milestonesRouter.post(
         req.user!,
         String(req.params.id),
         req.body,
+        extractClientIp(req),
       );
       res.status(200).json({ data: milestone });
     } catch (err) {
@@ -80,6 +84,7 @@ milestonesRouter.post(
         req.user!,
         String(req.params.id),
         req.body,
+        extractClientIp(req),
       );
       res.status(201).json({ data: result });
     } catch (err) {

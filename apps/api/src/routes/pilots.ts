@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { UserRole } from '@prisma/client';
 import { PERMISSIONS, ROLES } from '@pilotpulse/shared';
+import { extractClientIp } from '../lib/requestContext';
 import {
   authenticate,
   requireOrganization,
@@ -34,7 +35,11 @@ pilotsRouter.post(
   requireOrganization,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const pilot = await pilotService.createPilotForUser(req.user!, req.body);
+      const pilot = await pilotService.createPilotForUser(
+        req.user!,
+        req.body,
+        extractClientIp(req),
+      );
       res.status(201).json({ data: pilot });
     } catch (err) {
       next(err);
@@ -51,6 +56,7 @@ pilotsRouter.post(
         req.user!,
         String(req.params.id),
         req.body,
+        extractClientIp(req),
       );
       res.status(200).json({ data: result });
     } catch (err) {
@@ -68,6 +74,7 @@ pilotsRouter.patch(
         req.user!,
         String(req.params.id),
         req.body,
+        extractClientIp(req),
       );
       res.status(200).json({ data: pilot });
     } catch (err) {

@@ -4,6 +4,7 @@ import {
   assertValidPilotTransition,
   computeCurationDeadline,
 } from "../domain/pilotStateMachine";
+import { recordAuditLog } from "../lib/auditLogger";
 import { withUserRls } from "../lib/prisma";
 import { AppError } from "../middleware/errorHandler";
 import type {
@@ -70,19 +71,27 @@ export const pilotRepository = {
         select: pilotSelect,
       });
 
-      await tx.auditLog.create({
-        data: {
-          entityType: AUDIT_ENTITY_TYPES.pilot_request,
-          entityId: created.id,
-          action: AUDIT_ACTIONS.pilot_created,
-          actorId: audit.actorId,
-          metadata: {
-            status: audit.status,
-            budgetHours: created.budgetHours,
-            durationWeeks: audit.durationWeeks,
-            budgetUsdCap: audit.budgetUsdCap,
-            targetStartDate: audit.targetStartDate,
-          },
+      await recordAuditLog(tx, {
+        entityType: AUDIT_ENTITY_TYPES.pilot_request,
+        entityId: created.id,
+        action: AUDIT_ACTIONS.pilot_created,
+        actorId: audit.actorId,
+        actorRole: audit.actorRole,
+        previousState: null,
+        newState: {
+          status: audit.status,
+          budgetHours: created.budgetHours,
+          durationWeeks: audit.durationWeeks,
+          budgetUsdCap: audit.budgetUsdCap,
+          targetStartDate: audit.targetStartDate,
+        },
+        ipAddress: audit.ipAddress ?? null,
+        metadata: {
+          status: audit.status,
+          budgetHours: created.budgetHours,
+          durationWeeks: audit.durationWeeks,
+          budgetUsdCap: audit.budgetUsdCap,
+          targetStartDate: audit.targetStartDate,
         },
       });
 
@@ -97,6 +106,8 @@ export const pilotRepository = {
       talentProfileId: string;
       matchScore: number;
       actorId: string;
+      actorRole?: UserRole;
+      ipAddress?: string | null;
     },
   ) {
     return withUserRls(supabaseUserId, async (tx) => {
@@ -151,19 +162,26 @@ export const pilotRepository = {
         select: pilotSelect,
       });
 
-      await tx.auditLog.create({
-        data: {
-          entityType: AUDIT_ENTITY_TYPES.pilot_request,
-          entityId: params.pilotId,
-          action: AUDIT_ACTIONS.talent_assigned,
-          actorId: params.actorId,
-          metadata: {
-            assignmentId: assignment.id,
-            talentProfileId: params.talentProfileId,
-            previousStatus: PilotStatus.CURATING,
-            newStatus: PilotStatus.ACTIVE_PILOT,
-            matchScore: params.matchScore,
-          },
+      await recordAuditLog(tx, {
+        entityType: AUDIT_ENTITY_TYPES.pilot_request,
+        entityId: params.pilotId,
+        action: AUDIT_ACTIONS.talent_assigned,
+        actorId: params.actorId,
+        actorRole: params.actorRole ?? UserRole.ADMIN,
+        previousState: { status: PilotStatus.CURATING },
+        newState: {
+          status: PilotStatus.ACTIVE_PILOT,
+          assignmentId: assignment.id,
+          talentProfileId: params.talentProfileId,
+          matchScore: params.matchScore,
+        },
+        ipAddress: params.ipAddress ?? null,
+        metadata: {
+          assignmentId: assignment.id,
+          talentProfileId: params.talentProfileId,
+          previousStatus: PilotStatus.CURATING,
+          newStatus: PilotStatus.ACTIVE_PILOT,
+          matchScore: params.matchScore,
         },
       });
 
@@ -180,6 +198,7 @@ export const pilotRepository = {
       actorRole: UserRole;
       actorOrganizationId: string | null;
       reason?: string;
+      ipAddress?: string | null;
     },
   ) {
     return withUserRls(supabaseUserId, async (tx) => {
@@ -250,21 +269,28 @@ export const pilotRepository = {
         );
       }
 
-      await tx.auditLog.create({
-        data: {
-          entityType: AUDIT_ENTITY_TYPES.pilot_request,
-          entityId: params.pilotId,
-          action: AUDIT_ACTIONS.pilot_status_changed,
-          actorId: params.actorId,
-          metadata: {
-            previousStatus: pilot.status,
-            newStatus: params.targetStatus,
-            actorRole: params.actorRole,
-            reason: params.reason ?? null,
-            ...(curationDeadlineAt
-              ? { curationDeadlineAt: curationDeadlineAt.toISOString() }
-              : {}),
-          },
+      await recordAuditLog(tx, {
+        entityType: AUDIT_ENTITY_TYPES.pilot_request,
+        entityId: params.pilotId,
+        action: AUDIT_ACTIONS.pilot_status_changed,
+        actorId: params.actorId,
+        actorRole: params.actorRole,
+        previousState: { status: pilot.status },
+        newState: {
+          status: params.targetStatus,
+          ...(curationDeadlineAt
+            ? { curationDeadlineAt: curationDeadlineAt.toISOString() }
+            : {}),
+        },
+        ipAddress: params.ipAddress ?? null,
+        metadata: {
+          previousStatus: pilot.status,
+          newStatus: params.targetStatus,
+          actorRole: params.actorRole,
+          reason: params.reason ?? null,
+          ...(curationDeadlineAt
+            ? { curationDeadlineAt: curationDeadlineAt.toISOString() }
+            : {}),
         },
       });
 

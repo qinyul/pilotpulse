@@ -5,6 +5,7 @@ import pinoHttp from 'pino-http';
 import { API_ENDPOINTS } from '@pilotpulse/shared';
 import { env } from './config/env';
 import { logger } from './lib/logger';
+import { auditLogsRouter } from './routes/auditLogs';
 import { healthRouter } from './routes/health';
 import { milestonesRouter } from './routes/milestones';
 import { pilotsRouter } from './routes/pilots';
@@ -31,6 +32,7 @@ export function createApp() {
   app.use(API_ENDPOINTS.health, healthRouter);
   app.use(API_ENDPOINTS.pilots.base, pilotsRouter);
   app.use(API_ENDPOINTS.milestones.base, milestonesRouter);
+  app.use(API_ENDPOINTS.audit_logs, auditLogsRouter);
 
   app.use((_req, res) => {
     res.status(404).json({

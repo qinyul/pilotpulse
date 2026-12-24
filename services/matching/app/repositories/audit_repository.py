@@ -45,6 +45,13 @@ async def log_sla_warning_audit(
     slack_sent: bool,
     email_sent: bool,
 ) -> None:
+    new_state = json.dumps(
+        {
+            "threshold_hours": threshold_hours,
+            "remaining_seconds": remaining_seconds,
+            "curation_deadline_at": curation_deadline_at.isoformat(),
+        }
+    )
     metadata = json.dumps(
         {
             "actor_type": "SYSTEM",
@@ -59,9 +66,9 @@ async def log_sla_warning_audit(
         text(
             """
             INSERT INTO public.audit_logs
-              (id, entity_type, entity_id, action, actor_id, metadata)
+              (id, entity_type, entity_id, action, actor_id, actor_role, new_state, metadata)
             VALUES
-              (:id, 'PilotRequest', :entity_id, :action, :actor_id, CAST(:metadata AS jsonb))
+              (:id, 'PilotRequest', :entity_id, :action, :actor_id, 'SYSTEM', CAST(:new_state AS jsonb), CAST(:metadata AS jsonb))
             """
         ),
         {
@@ -69,6 +76,7 @@ async def log_sla_warning_audit(
             "entity_id": str(pilot_id),
             "action": SLA_BREACH_WARNING_ACTION,
             "actor_id": str(actor_id),
+            "new_state": new_state,
             "metadata": metadata,
         },
     )

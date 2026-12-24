@@ -60,7 +60,7 @@ export const pilotService = {
     );
   },
 
-  async createPilotForUser(user: AuthUser, rawBody: unknown) {
+  async createPilotForUser(user: AuthUser, rawBody: unknown, ipAddress?: string | null) {
     const organizationId = user.organizationId!;
     const payload = createPilotRequestSchema.parse(rawBody);
     const budgetHours = Math.round(payload.budget_hours_cap);
@@ -82,6 +82,8 @@ export const pilotService = {
       },
       {
         actorId: user.sub,
+        actorRole: user.role,
+        ipAddress: ipAddress ?? null,
         status: PilotStatus.DRAFT,
         budgetHours,
         durationWeeks: payload.duration_weeks,
@@ -111,7 +113,12 @@ export const pilotService = {
     return pilot;
   },
 
-  async assignTalentForAdmin(user: AuthUser, rawPilotId: string, rawBody: unknown) {
+  async assignTalentForAdmin(
+    user: AuthUser,
+    rawPilotId: string,
+    rawBody: unknown,
+    ipAddress?: string | null,
+  ) {
     const pilotId = pilotIdParamSchema.parse(rawPilotId);
     const { talentId, matchScore } = assignTalentSchema.parse(rawBody);
 
@@ -120,10 +127,17 @@ export const pilotService = {
       talentProfileId: talentId,
       matchScore,
       actorId: user.sub,
+      actorRole: user.role,
+      ipAddress: ipAddress ?? null,
     });
   },
 
-  async transitionPilotStatus(user: AuthUser, rawPilotId: string, rawBody: unknown) {
+  async transitionPilotStatus(
+    user: AuthUser,
+    rawPilotId: string,
+    rawBody: unknown,
+    ipAddress?: string | null,
+  ) {
     const pilotId = pilotIdParamSchema.parse(rawPilotId);
     const { status, reason } = transitionPilotStatusSchema.parse(rawBody);
 
@@ -134,6 +148,7 @@ export const pilotService = {
       actorRole: user.role,
       actorOrganizationId: user.organizationId,
       reason,
+      ipAddress: ipAddress ?? null,
     });
   },
 };

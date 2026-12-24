@@ -12,6 +12,7 @@ import {
   type MilestoneHoursCategory,
   type MilestoneStatus as SharedMilestoneStatus,
 } from "@pilotpulse/shared";
+import { recordAuditLog } from "../lib/auditLogger";
 import { withUserRls } from "../lib/prisma";
 import { AppError } from "../middleware/errorHandler";
 
@@ -88,6 +89,7 @@ export const milestoneRepository = {
       actorOrganizationId: string | null;
       deliverableUrl?: string;
       note?: string;
+      ipAddress?: string | null;
     },
   ) {
     return withUserRls(supabaseUserId, async (tx) => {
@@ -187,20 +189,28 @@ export const milestoneRepository = {
         },
       });
 
-      await tx.auditLog.create({
-        data: {
-          entityType: AUDIT_ENTITY_TYPES.milestone,
-          entityId: milestone.id,
-          action: AUDIT_ACTIONS.milestone_status_changed,
-          actorId: params.actorId,
-          metadata: {
-            pilotId: milestone.pilotId,
-            previousStatus: milestone.status,
-            newStatus: params.targetStatus,
-            actorRole: params.actorRole,
-            deliverableUrl: params.deliverableUrl ?? null,
-            note: params.note ?? null,
-          },
+      await recordAuditLog(tx, {
+        entityType: AUDIT_ENTITY_TYPES.milestone,
+        entityId: milestone.id,
+        action: AUDIT_ACTIONS.milestone_status_changed,
+        actorId: params.actorId,
+        actorRole: params.actorRole,
+        previousState: {
+          status: milestone.status,
+          deliverableUrl: milestone.deliverableUrl,
+        },
+        newState: {
+          status: params.targetStatus,
+          deliverableUrl: params.deliverableUrl ?? milestone.deliverableUrl,
+        },
+        ipAddress: params.ipAddress ?? null,
+        metadata: {
+          pilotId: milestone.pilotId,
+          previousStatus: milestone.status,
+          newStatus: params.targetStatus,
+          actorRole: params.actorRole,
+          deliverableUrl: params.deliverableUrl ?? null,
+          note: params.note ?? null,
         },
       });
 
@@ -221,6 +231,7 @@ export const milestoneRepository = {
       note?: string;
       actorId: string;
       actorRole: UserRole;
+      ipAddress?: string | null;
     },
   ) {
     return withUserRls(supabaseUserId, async (tx) => {
@@ -320,20 +331,42 @@ export const milestoneRepository = {
         },
       });
 
-      await tx.auditLog.create({
-        data: {
-          entityType: AUDIT_ENTITY_TYPES.milestone,
-          entityId: milestone.id,
-          action: AUDIT_ACTIONS.milestone_hours_logged,
-          actorId: params.actorId,
-          metadata: {
-            pilotId: milestone.pilot_id,
-            entryType: resolvedEntryType,
-            hoursLogged: params.hoursLogged,
-            loggedDate: params.loggedDate,
-            note: params.note ?? null,
-            actorRole: params.actorRole,
-          },
+      const previousLoggedHours = Number(milestone.logged_hours);
+      const previousNonBillableHours = Number(milestone.non_billable_hours);
+      const nextLoggedHours =
+        resolvedEntryType === MilestoneActivityEntryType.BILLABLE
+          ? Math.round((previousLoggedHours + params.hoursLogged) * 100) / 100
+          : previousLoggedHours;
+      const nextNonBillableHours =
+        resolvedEntryType === MilestoneActivityEntryType.NON_BILLABLE
+          ? Math.round((previousNonBillableHours + params.hoursLogged) * 100) / 100
+          : previousNonBillableHours;
+
+      await recordAuditLog(tx, {
+        entityType: AUDIT_ENTITY_TYPES.milestone,
+        entityId: milestone.id,
+        action: AUDIT_ACTIONS.milestone_hours_logged,
+        actorId: params.actorId,
+        actorRole: params.actorRole,
+        previousState: {
+          loggedHours: previousLoggedHours,
+          nonBillableHours: previousNonBillableHours,
+        },
+        newState: {
+          loggedHours: nextLoggedHours,
+          nonBillableHours: nextNonBillableHours,
+          entryType: resolvedEntryType,
+          hoursLogged: params.hoursLogged,
+          loggedDate: params.loggedDate,
+        },
+        ipAddress: params.ipAddress ?? null,
+        metadata: {
+          pilotId: milestone.pilot_id,
+          entryType: resolvedEntryType,
+          hoursLogged: params.hoursLogged,
+          loggedDate: params.loggedDate,
+          note: params.note ?? null,
+          actorRole: params.actorRole,
         },
       });
 

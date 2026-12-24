@@ -21,6 +21,8 @@ export type {
   TalentRecommendation,
 } from './src/types/curation';
 
+export type { AuditActorRole, AuditLogItem } from './src/types/audit';
+
 export {
   PILOT_DURATION_WEEKS,
   PILOT_MIN_REQUIRED_SKILLS,

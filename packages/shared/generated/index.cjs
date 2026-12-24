@@ -56,15 +56,18 @@ const SHARED_CONSTANTS = {
       "submit": "/api/milestones/:id/submit",
       "review": "/api/milestones/:id/review",
       "hours": "/api/milestones/:id/hours"
-    }
+    },
+    "audit_logs": "/api/audit-logs"
   },
   "permissions": {
+    "system_admin_all": "system.admin_all",
     "milestones_read": "milestones.read",
     "milestones_update": "milestones.update",
     "milestones_review": "milestones.review"
   },
   "audit_entity_types": {
     "pilot_request": "PilotRequest",
+    "pilot_assignment": "PilotAssignment",
     "milestone": "Milestone",
     "milestone_activity_log": "MilestoneActivityLog"
   },
@@ -73,6 +76,7 @@ const SHARED_CONSTANTS = {
     "pilot_status_changed": "PILOT_STATUS_CHANGED",
     "talent_assigned": "TALENT_ASSIGNED",
     "sla_breach_warning": "SLA_BREACH_WARNING",
+    "milestone_created": "MILESTONE_CREATED",
     "milestone_status_changed": "MILESTONE_STATUS_CHANGED",
     "milestone_activity_logged": "MILESTONE_ACTIVITY_LOGGED",
     "milestone_hours_logged": "MILESTONE_HOURS_LOGGED"

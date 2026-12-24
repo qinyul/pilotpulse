@@ -65,7 +65,12 @@ export const milestoneService = {
     return attachLatestRevisionFeedback(milestone);
   },
 
-  async startMilestone(user: AuthUser, rawMilestoneId: string, rawBody: unknown) {
+  async startMilestone(
+    user: AuthUser,
+    rawMilestoneId: string,
+    rawBody: unknown,
+    ipAddress?: string | null,
+  ) {
     const milestoneId = uuidParamSchema.parse(rawMilestoneId);
     const { note } = startMilestoneSchema.parse(rawBody ?? {});
 
@@ -76,11 +81,17 @@ export const milestoneService = {
       actorRole: user.role,
       actorOrganizationId: user.organizationId,
       note,
+      ipAddress: ipAddress ?? null,
     });
     return attachLatestRevisionFeedback(updated);
   },
 
-  async submitMilestone(user: AuthUser, rawMilestoneId: string, rawBody: unknown) {
+  async submitMilestone(
+    user: AuthUser,
+    rawMilestoneId: string,
+    rawBody: unknown,
+    ipAddress?: string | null,
+  ) {
     const milestoneId = uuidParamSchema.parse(rawMilestoneId);
     const { deliverableUrl, note } = submitMilestoneSchema.parse(rawBody);
 
@@ -92,11 +103,17 @@ export const milestoneService = {
       actorOrganizationId: user.organizationId,
       deliverableUrl,
       note,
+      ipAddress: ipAddress ?? null,
     });
     return attachLatestRevisionFeedback(updated);
   },
 
-  async reviewMilestone(user: AuthUser, rawMilestoneId: string, rawBody: unknown) {
+  async reviewMilestone(
+    user: AuthUser,
+    rawMilestoneId: string,
+    rawBody: unknown,
+    ipAddress?: string | null,
+  ) {
     const milestoneId = uuidParamSchema.parse(rawMilestoneId);
     const { decision, note } = reviewMilestoneSchema.parse(rawBody);
 
@@ -107,11 +124,17 @@ export const milestoneService = {
       actorRole: user.role,
       actorOrganizationId: user.organizationId,
       note,
+      ipAddress: ipAddress ?? null,
     });
     return attachLatestRevisionFeedback(updated);
   },
 
-  async logMilestoneHours(user: AuthUser, rawMilestoneId: string, rawBody: unknown) {
+  async logMilestoneHours(
+    user: AuthUser,
+    rawMilestoneId: string,
+    rawBody: unknown,
+    ipAddress?: string | null,
+  ) {
     const milestoneId = uuidParamSchema.parse(rawMilestoneId);
     const { category, hoursLogged, loggedDate, note } = logMilestoneHoursSchema.parse(rawBody);
 
@@ -123,6 +146,7 @@ export const milestoneService = {
       note,
       actorId: user.sub,
       actorRole: user.role,
+      ipAddress: ipAddress ?? null,
     });
 
     const capSummary = calculateBudgetCapSummary({
