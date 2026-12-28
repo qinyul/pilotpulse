@@ -88,6 +88,7 @@ pilot_statuses:
   CANCELLED: CANCELLED
 
 error_codes:
+  check_constraint_violation: CHECK_CONSTRAINT_VIOLATION
   over_cap_note_required: OVER_CAP_NOTE_REQUIRED
   pilot_hours_cap_exceeded: PILOT_HOURS_CAP_EXCEEDED
   pilot_hours_cap_below_logged: PILOT_HOURS_CAP_BELOW_LOGGED
@@ -97,3 +98,7 @@ milestone_activity_entry_types:
   BILLABLE: BILLABLE
   NON_BILLABLE: NON_BILLABLE
   OVER_CAP_PENDING: OVER_CAP_PENDING
+
+milestone_hours_categories:
+  BILLABLE: BILLABLE
+  NON_BILLABLE: NON_BILLABLE

@@ -2,23 +2,20 @@
 
 import { useState } from 'react';
 import {
-  ERROR_CODES,
+  MILESTONE_HOURS_CATEGORIES,
   MILESTONE_HOURS_MAX_PER_ENTRY,
   MILESTONE_HOURS_MIN,
   MILESTONE_REVISION_NOTE_MIN_LENGTH,
   type MilestoneHoursCategory,
 } from '@pilotpulse/shared';
-import {
-  formatHoursLoggedToast,
-  willExceedRemainingCap,
-  type HoursToastFeedback,
-} from '@/lib/hoursCap';
+import { formatHoursLoggedToast, willExceedRemainingCap } from '@/lib/hoursCap';
+import type { HoursToastFeedback } from '@/types/milestones';
 import type { LogHoursFormProps } from '../types';
 
 export function LogHoursForm({
   milestoneId,
   remainingCapHours,
-  initialCategory = 'BILLABLE',
+  initialCategory = MILESTONE_HOURS_CATEGORIES.BILLABLE,
   initialHours = '',
   initialNote = '',
   submitting = false,
@@ -46,14 +43,7 @@ export function LogHoursForm({
 
   const submitDisabled = submitting || !isHoursValid || noteMissingForOverCap;
 
-  const activeErrorMessage =
-    inlineError ??
-    (serverError &&
-    (serverError.code === ERROR_CODES.over_cap_note_required ||
-      serverError.code === ERROR_CODES.pilot_hours_cap_exceeded ||
-      Boolean(serverError.message))
-      ? serverError.message
-      : null);
+  const activeErrorMessage = inlineError ?? serverError?.message ?? null;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -135,8 +125,8 @@ export function LogHoursForm({
             onChange={(e) => setCategory(e.target.value as MilestoneHoursCategory)}
             className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm focus:border-slate-900 focus:outline-none"
           >
-            <option value="BILLABLE">Billable</option>
-            <option value="NON_BILLABLE">Non-Billable (Rework)</option>
+            <option value={MILESTONE_HOURS_CATEGORIES.BILLABLE}>Billable</option>
+            <option value={MILESTONE_HOURS_CATEGORIES.NON_BILLABLE}>Non-Billable (Rework)</option>
           </select>
         </div>
 

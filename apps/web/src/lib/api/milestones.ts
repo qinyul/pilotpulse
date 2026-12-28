@@ -2,8 +2,6 @@ import {
   API_ENDPOINTS,
   buildApiPath,
   type LogMilestoneHoursInput,
-  type MilestoneActivityEntryType,
-  type MilestoneCapSummary,
   type MilestoneDetail,
   type ReviewMilestoneInput,
   type StartMilestoneInput,
@@ -11,6 +9,7 @@ import {
 } from '@pilotpulse/shared';
 import { ApiError, authorizedJson } from '@/lib/api/client';
 import { API_BASE_URL } from '@/lib/config';
+import type { LogMilestoneHoursResult } from '@/types/milestones';
 
 export { ApiError as MilestoneApiError };
 
@@ -93,25 +92,15 @@ export async function logMilestoneHoursRequest(
   token: string,
   milestoneId: string,
   body: LogMilestoneHoursInput,
-): Promise<{
-  milestone: MilestoneDetail;
-  entryType: MilestoneActivityEntryType;
-  capSummary: MilestoneCapSummary;
-  remainingCapHours: number;
-  pilotCapHours: number;
-}> {
+): Promise<LogMilestoneHoursResult> {
   const path = buildApiPath(API_ENDPOINTS.milestones.hours, { id: milestoneId });
-  const res = await authorizedJson<{
-    data: {
-      milestone: MilestoneDetail;
-      entryType: MilestoneActivityEntryType;
-      capSummary: MilestoneCapSummary;
-      remainingCapHours: number;
-      pilotCapHours: number;
-    };
-  }>(`${API_BASE_URL}${path}`, token, {
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
+  const res = await authorizedJson<{ data: LogMilestoneHoursResult }>(
+    `${API_BASE_URL}${path}`,
+    token,
+    {
+      method: 'POST',
+      body: JSON.stringify(body),
+    },
+  );
   return res.data;
 }

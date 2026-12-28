@@ -130,15 +130,19 @@ describe("PP-106: withUserRls, errorHandler, and /api/pilots RBAC", () => {
     const rlsRes = await request(app).get("/rls-denied");
     expect(rlsRes.status).toBe(403);
     expect(rlsRes.body).toEqual({
-      error: "FORBIDDEN",
-      message: "You do not have permission to perform this action",
+      error: {
+        code: "FORBIDDEN",
+        message: "You do not have permission to perform this action",
+      },
     });
 
     const notFoundRes = await request(app).get("/not-found");
     expect(notFoundRes.status).toBe(404);
     expect(notFoundRes.body).toEqual({
-      error: "NOT_FOUND",
-      message: "Resource not found or access denied",
+      error: {
+        code: "NOT_FOUND",
+        message: "Resource not found or access denied",
+      },
     });
   });
 

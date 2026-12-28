@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ERROR_CODES } from '@pilotpulse/shared';
-import { mapPostgresCheckViolation } from '../src/lib/dbErrorMapper';
+import { mapDatabaseError, mapPostgresCheckViolation } from '../src/lib/dbErrorMapper';
 import { AppError } from '../src/middleware/errorHandler';
 import { assertPilotHoursCapNotBelowLogged } from '../src/repositories/pilotRepository';
 
@@ -48,8 +48,27 @@ describe('Patch 2.2: Centralized Postgres 23514 Trigger Mapper', () => {
       mapPostgresCheckViolation({ code: '23514', message: 'violates check constraint' }),
     ).toMatchObject({
       statusCode: 400,
-      code: 'CHECK_CONSTRAINT_VIOLATION',
+      code: ERROR_CODES.check_constraint_violation,
     });
+  });
+
+  it('mapDatabaseError handles 42501, P2025, 23514, and ignores unrelated errors whose message contains 23514', () => {
+    expect(mapDatabaseError({ code: '42501', message: 'permission denied' })).toEqual({
+      statusCode: 403,
+      code: 'FORBIDDEN',
+      message: 'You do not have permission to perform this action',
+    });
+
+    expect(mapDatabaseError({ code: 'P2025', message: 'Record not found' })).toEqual({
+      statusCode: 404,
+      code: 'NOT_FOUND',
+      message: 'Resource not found or access denied',
+    });
+
+    // Non-P2010 error whose message happens to contain "23514" must NOT false-positive
+    expect(
+      mapDatabaseError(new Error('Failed to fetch order 23514 from upstream')),
+    ).toBeNull();
   });
 });
 

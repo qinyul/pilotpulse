@@ -1,8 +1,6 @@
 import type {
   LogMilestoneHoursInput,
-  MilestoneActivityEntryType,
   MilestoneActivityLogItem,
-  MilestoneCapSummary,
   MilestoneDetail,
   MilestoneHoursCategory,
   MilestoneStatus,
@@ -10,6 +8,9 @@ import type {
   SubmitMilestoneInput,
   UserRole,
 } from '@pilotpulse/shared';
+import type { LogMilestoneHoursResult } from '@/types/milestones';
+
+export type { HoursToastFeedback, LogMilestoneHoursResult } from '@/types/milestones';
 
 export interface MilestoneStatusBadgeProps {
   status: MilestoneStatus;
@@ -48,14 +49,6 @@ export interface MilestoneChecklistProps {
   userRole: UserRole;
   canUpdate?: boolean;
   canReview?: boolean;
-}
-
-export interface LogMilestoneHoursResult {
-  milestone: MilestoneDetail;
-  entryType: MilestoneActivityEntryType;
-  capSummary: MilestoneCapSummary;
-  remainingCapHours: number;
-  pilotCapHours: number;
 }
 
 export interface LogHoursFormProps {

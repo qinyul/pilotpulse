@@ -87,6 +87,8 @@ export const ERROR_CODES = SHARED_CONSTANTS.error_codes;
 
 export const MILESTONE_ACTIVITY_ENTRY_TYPES = SHARED_CONSTANTS.milestone_activity_entry_types;
 
+export const MILESTONE_HOURS_CATEGORIES = SHARED_CONSTANTS.milestone_hours_categories;
+
 export const PERMISSIONS = SHARED_CONSTANTS.permissions;
 
 /**
