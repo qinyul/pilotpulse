@@ -193,18 +193,21 @@ describe('PP-119: Immutable Audit Ledger & GET /api/audit-logs', () => {
 
   it('records previousState, newState, and ipAddress on milestone hours logging and fails closed if audit write throws', async () => {
     mockAdminAuth();
-    txQueryRawMock.mockResolvedValue([
-      {
-        id: MILESTONE_ID,
-        org_id: ORG_ID,
-        pilot_id: PILOT_ID,
-        assigned_talent_id: null,
-        status: MilestoneStatus.IN_PROGRESS,
-        estimated_hours: '10.00',
-        logged_hours: '4.00',
-        non_billable_hours: '1.00',
-      },
-    ]);
+    txQueryRawMock
+      .mockResolvedValueOnce([{ id: PILOT_ID, hours_cap: '20.00' }])
+      .mockResolvedValueOnce([
+        {
+          id: MILESTONE_ID,
+          org_id: ORG_ID,
+          pilot_id: PILOT_ID,
+          assigned_talent_id: null,
+          status: MilestoneStatus.IN_PROGRESS,
+          estimated_hours: '10.00',
+          logged_hours: '4.00',
+          non_billable_hours: '1.00',
+        },
+      ])
+      .mockResolvedValueOnce([{ total_billable: '4.00' }]);
     txMilestoneUpdateMock.mockResolvedValue({ loggedHours: '6.00', nonBillableHours: '1.00' });
     txActivityAggregateMock.mockResolvedValue({ _sum: { hoursLogged: 0 } });
     txMilestoneFindUniqueOrThrowMock.mockResolvedValue({
@@ -243,6 +246,21 @@ describe('PP-119: Immutable Audit Ledger & GET /api/audit-logs', () => {
     );
 
     // Fail-closed: if auditLog.create fails, the endpoint fails with 500
+    txQueryRawMock
+      .mockResolvedValueOnce([{ id: PILOT_ID, hours_cap: '20.00' }])
+      .mockResolvedValueOnce([
+        {
+          id: MILESTONE_ID,
+          org_id: ORG_ID,
+          pilot_id: PILOT_ID,
+          assigned_talent_id: null,
+          status: MilestoneStatus.IN_PROGRESS,
+          estimated_hours: '10.00',
+          logged_hours: '4.00',
+          non_billable_hours: '1.00',
+        },
+      ])
+      .mockResolvedValueOnce([{ total_billable: '4.00' }]);
     txAuditCreateMock.mockRejectedValueOnce(new Error('audit_logs write failed'));
     const failRes = await request(app)
       .post(`/api/milestones/${MILESTONE_ID}/hours`)

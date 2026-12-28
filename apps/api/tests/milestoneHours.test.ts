@@ -238,20 +238,54 @@ describe('PP-118: Hours Logging & Pilot Ledger Summary Endpoints', () => {
     ]);
   }
 
+  function mockLogHoursLocks(params: {
+    pilotHoursCap: string | number;
+    milestone: {
+      id?: string;
+      org_id?: string;
+      pilot_id?: string;
+      assigned_talent_id?: string | null;
+      status: MilestoneStatus;
+      estimated_hours: string;
+      logged_hours: string;
+      non_billable_hours?: string;
+    };
+    pilotTotalBillable?: string | number;
+  }) {
+    txQueryRawMock.mockReset();
+    txQueryRawMock
+      .mockResolvedValueOnce([{ id: PILOT_ID, hours_cap: String(params.pilotHoursCap) }])
+      .mockResolvedValueOnce([
+        {
+          id: params.milestone.id ?? MILESTONE_ID,
+          org_id: params.milestone.org_id ?? ORG_ID,
+          pilot_id: params.milestone.pilot_id ?? PILOT_ID,
+          assigned_talent_id:
+            params.milestone.assigned_talent_id !== undefined
+              ? params.milestone.assigned_talent_id
+              : TALENT_PROFILE_ID,
+          status: params.milestone.status,
+          estimated_hours: params.milestone.estimated_hours,
+          logged_hours: params.milestone.logged_hours,
+          non_billable_hours: params.milestone.non_billable_hours ?? '0.00',
+        },
+      ])
+      .mockResolvedValueOnce([
+        { total_billable: String(params.pilotTotalBillable ?? params.milestone.logged_hours) },
+      ]);
+  }
+
   it('logs BILLABLE hours within cap, increments loggedHours, and returns capSummary (201)', async () => {
     mockTalentAuth();
-    txQueryRawMock.mockResolvedValue([
-      {
-        id: MILESTONE_ID,
-        org_id: ORG_ID,
-        pilot_id: PILOT_ID,
-        assigned_talent_id: TALENT_PROFILE_ID,
+    mockLogHoursLocks({
+      pilotHoursCap: '20.00',
+      milestone: {
         status: MilestoneStatus.IN_PROGRESS,
         estimated_hours: '10.00',
         logged_hours: '6.00',
-        non_billable_hours: '0.00',
       },
-    ]);
+      pilotTotalBillable: '6.00',
+    });
     txMilestoneUpdateMock.mockResolvedValue({ loggedHours: '8.00', nonBillableHours: '0.00' });
     txActivityAggregateMock.mockResolvedValue({ _sum: { hoursLogged: 0 } });
     txMilestoneFindUniqueOrThrowMock.mockResolvedValue({
@@ -288,18 +322,15 @@ describe('PP-118: Hours Logging & Pilot Ledger Summary Endpoints', () => {
 
   it('logs NON_BILLABLE hours even at 100% cap without requiring a variance note', async () => {
     mockTalentAuth();
-    txQueryRawMock.mockResolvedValue([
-      {
-        id: MILESTONE_ID,
-        org_id: ORG_ID,
-        pilot_id: PILOT_ID,
-        assigned_talent_id: TALENT_PROFILE_ID,
+    mockLogHoursLocks({
+      pilotHoursCap: '10.00',
+      milestone: {
         status: MilestoneStatus.REVISION,
         estimated_hours: '10.00',
         logged_hours: '10.00',
-        non_billable_hours: '0.00',
       },
-    ]);
+      pilotTotalBillable: '10.00',
+    });
     txMilestoneUpdateMock.mockResolvedValue({ loggedHours: '8.00', nonBillableHours: '0.00' });
     txActivityAggregateMock.mockResolvedValue({ _sum: { hoursLogged: 0 } });
     txMilestoneFindUniqueOrThrowMock.mockResolvedValue({
@@ -327,18 +358,15 @@ describe('PP-118: Hours Logging & Pilot Ledger Summary Endpoints', () => {
 
   it('rejects over-cap BILLABLE hours without 5+ char note (400 OVER_CAP_NOTE_REQUIRED)', async () => {
     mockTalentAuth();
-    txQueryRawMock.mockResolvedValue([
-      {
-        id: MILESTONE_ID,
-        org_id: ORG_ID,
-        pilot_id: PILOT_ID,
-        assigned_talent_id: TALENT_PROFILE_ID,
+    mockLogHoursLocks({
+      pilotHoursCap: '10.00',
+      milestone: {
         status: MilestoneStatus.IN_PROGRESS,
         estimated_hours: '10.00',
         logged_hours: '9.00',
-        non_billable_hours: '0.00',
       },
-    ]);
+      pilotTotalBillable: '9.00',
+    });
 
     const app = createApp();
     const res = await request(app)
@@ -354,18 +382,15 @@ describe('PP-118: Hours Logging & Pilot Ledger Summary Endpoints', () => {
 
   it('classifies over-cap BILLABLE hours with valid note as OVER_CAP_PENDING without incrementing loggedHours', async () => {
     mockTalentAuth();
-    txQueryRawMock.mockResolvedValue([
-      {
-        id: MILESTONE_ID,
-        org_id: ORG_ID,
-        pilot_id: PILOT_ID,
-        assigned_talent_id: TALENT_PROFILE_ID,
+    mockLogHoursLocks({
+      pilotHoursCap: '10.00',
+      milestone: {
         status: MilestoneStatus.IN_PROGRESS,
         estimated_hours: '10.00',
         logged_hours: '9.00',
-        non_billable_hours: '0.00',
       },
-    ]);
+      pilotTotalBillable: '9.00',
+    });
     txActivityAggregateMock.mockResolvedValue({ _sum: { hoursLogged: 2 } });
     txMilestoneFindUniqueOrThrowMock.mockResolvedValue({
       id: MILESTONE_ID,
@@ -402,18 +427,15 @@ describe('PP-118: Hours Logging & Pilot Ledger Summary Endpoints', () => {
 
   it('rejects hour logging on APPROVED milestones (409 MILESTONE_LOCKED_FOR_HOURS)', async () => {
     mockTalentAuth();
-    txQueryRawMock.mockResolvedValue([
-      {
-        id: MILESTONE_ID,
-        org_id: ORG_ID,
-        pilot_id: PILOT_ID,
-        assigned_talent_id: TALENT_PROFILE_ID,
+    mockLogHoursLocks({
+      pilotHoursCap: '20.00',
+      milestone: {
         status: MilestoneStatus.APPROVED,
         estimated_hours: '10.00',
         logged_hours: '5.00',
-        non_billable_hours: '0.00',
       },
-    ]);
+      pilotTotalBillable: '5.00',
+    });
 
     const app = createApp();
     const res = await request(app)
@@ -437,18 +459,15 @@ describe('PP-118: Hours Logging & Pilot Ledger Summary Endpoints', () => {
 
     clearPermissionCache();
     mockTalentAuth('99999999-9999-4999-8999-999999999999');
-    txQueryRawMock.mockResolvedValue([
-      {
-        id: MILESTONE_ID,
-        org_id: ORG_ID,
-        pilot_id: PILOT_ID,
-        assigned_talent_id: TALENT_PROFILE_ID,
+    mockLogHoursLocks({
+      pilotHoursCap: '20.00',
+      milestone: {
         status: MilestoneStatus.IN_PROGRESS,
         estimated_hours: '10.00',
         logged_hours: '2.00',
-        non_billable_hours: '0.00',
       },
-    ]);
+      pilotTotalBillable: '2.00',
+    });
 
     const unassignedRes = await request(app)
       .post(`/api/milestones/${MILESTONE_ID}/hours`)
@@ -587,18 +606,15 @@ describe('PP-118: Hours Logging & Pilot Ledger Summary Endpoints', () => {
     });
     findManyRolePermissionsMock.mockResolvedValue([{ permission: 'system.admin_all' }]);
 
-    txQueryRawMock.mockResolvedValue([
-      {
-        id: MILESTONE_ID,
-        org_id: ORG_ID,
-        pilot_id: PILOT_ID,
-        assigned_talent_id: TALENT_PROFILE_ID,
+    mockLogHoursLocks({
+      pilotHoursCap: '0.30',
+      milestone: {
         status: MilestoneStatus.IN_PROGRESS,
         estimated_hours: '0.30',
         logged_hours: '0.10',
-        non_billable_hours: '0.00',
       },
-    ]);
+      pilotTotalBillable: '0.10',
+    });
     txMilestoneUpdateMock.mockResolvedValue({ loggedHours: '8.00', nonBillableHours: '0.00' });
     txActivityAggregateMock.mockResolvedValue({ _sum: { hoursLogged: 0 } });
     txMilestoneFindUniqueOrThrowMock.mockResolvedValue({
@@ -619,5 +635,41 @@ describe('PP-118: Hours Logging & Pilot Ledger Summary Endpoints', () => {
     expect(res.body.data.entryType).toBe(MilestoneActivityEntryType.BILLABLE);
     expect(res.body.data.capSummary.warningLevel).toBe('CAP_REACHED');
     expect(txTalentFindUniqueMock).not.toHaveBeenCalled();
+  });
+
+  it('logs BILLABLE hours even when exceeding milestone.estimated_hours as long as pilot.hours_cap has remaining capacity', async () => {
+    mockTalentAuth();
+    mockLogHoursLocks({
+      pilotHoursCap: '20.00',
+      milestone: {
+        status: MilestoneStatus.IN_PROGRESS,
+        estimated_hours: '5.00',
+        logged_hours: '4.00',
+      },
+      pilotTotalBillable: '10.00',
+    });
+    txMilestoneUpdateMock.mockResolvedValue({ loggedHours: '7.00', nonBillableHours: '0.00' });
+    txActivityAggregateMock.mockResolvedValue({ _sum: { hoursLogged: 0 } });
+    txMilestoneFindUniqueOrThrowMock.mockResolvedValue({
+      id: MILESTONE_ID,
+      estimatedHours: '5.00',
+      loggedHours: '7.00',
+      nonBillableHours: '0.00',
+      activityLogs: [],
+    });
+
+    const app = createApp();
+    const res = await request(app)
+      .post(`/api/milestones/${MILESTONE_ID}/hours`)
+      .set('Authorization', 'Bearer talent-token')
+      .send({ category: 'BILLABLE', hoursLogged: 3, loggedDate: '2026-12-28' });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.entryType).toBe(MilestoneActivityEntryType.BILLABLE);
+    expect(txMilestoneUpdateMock).toHaveBeenCalledWith({
+      where: { id: MILESTONE_ID },
+      data: { loggedHours: { increment: 3 } },
+      select: { loggedHours: true, nonBillableHours: true },
+    });
   });
 });

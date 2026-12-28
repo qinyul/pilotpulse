@@ -84,6 +84,7 @@ All user-initiated Prisma queries run inside `withUserRls(supabaseUserId, fn)`, 
 | :--- | :--- | :--- |
 | `public.users` | `trg_prevent_user_privilege_escalation` | Blocks `UPDATE` to `role`, `organization_id`, or `supabase_user_id` (`SQLSTATE 42501` → HTTP `403`). |
 | `public.milestones` | `trg_prevent_milestone_field_escalation` | Blocks unauthorized column mutations (`org_id`, `pilot_id`, `assigned_talent_id`, `estimated_hours`, `title`, `due_date`), blocks `CLIENT` reviewers from mutating `logged_hours`, `non_billable_hours`, or `deliverable_url`, and blocks `TALENT` hour mutations on `APPROVED` milestones (`SQLSTATE 42501` → HTTP `403`). |
+| `public.milestones` | `trg_enforce_pilot_billable_hours_cap` (`SECURITY DEFINER`) | Locks the parent `pilot_requests` row (`FOR UPDATE`) and ensures `SUM(milestones.logged_hours) <= pilot_requests.hours_cap` across all sibling milestones (`SQLSTATE 23514` → HTTP `400`). |
 | `public.audit_logs` | `trg_prevent_audit_log_mutation` | Unconditionally blocks all `UPDATE` and `DELETE` operations on `public.audit_logs` for every role (`SQLSTATE 42501` → HTTP `403`), enforcing a strict append-only audit ledger. |
 
 #### Quick RLS Debugging Tips

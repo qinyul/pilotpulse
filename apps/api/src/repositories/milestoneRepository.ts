@@ -235,6 +235,19 @@ export const milestoneRepository = {
     },
   ) {
     return withUserRls(supabaseUserId, async (tx) => {
+      // 1. Lock parent pilot_requests row first, then child milestone row (deadlock-safe order)
+      const lockedPilotRows = await tx.$queryRaw<
+        Array<{
+          id: string;
+          hours_cap: Prisma.Decimal | string | number;
+        }>
+      >`SELECT id, hours_cap FROM public.pilot_requests WHERE id = (SELECT pilot_id FROM public.milestones WHERE id = ${params.milestoneId}::uuid) FOR UPDATE`;
+
+      const parentPilot = lockedPilotRows[0];
+      if (!parentPilot) {
+        throw new AppError(404, "NOT_FOUND", "Milestone not found");
+      }
+
       const lockedRows = await tx.$queryRaw<
         Array<{
           id: string;
@@ -281,22 +294,35 @@ export const milestoneRepository = {
         );
       }
 
-      const capCents = Math.round(Number(milestone.estimated_hours) * 100);
-      const currentCents = Math.round(Number(milestone.logged_hours) * 100);
+      // 2. Evaluate against pilot-level hours_cap in integer hundredths
+      const pilotSumRows = await tx.$queryRaw<
+        Array<{ total_billable: Prisma.Decimal | string | number }>
+      >`SELECT COALESCE(SUM(logged_hours), 0) AS total_billable FROM public.milestones WHERE pilot_id = ${milestone.pilot_id}::uuid`;
+
+      const pilotCapCents = Math.round(Number(parentPilot.hours_cap) * 100);
+      const pilotBillableCents = Math.round(
+        Number(pilotSumRows[0]?.total_billable ?? 0) * 100,
+      );
       const incomingCents = Math.round(params.hoursLogged * 100);
       let resolvedEntryType: MilestoneActivityEntryType;
 
       if (params.category === "NON_BILLABLE") {
         resolvedEntryType = MilestoneActivityEntryType.NON_BILLABLE;
-      } else if (capCents > 0 && currentCents + incomingCents > capCents) {
+      } else if (
+        pilotCapCents > 0 &&
+        pilotBillableCents + incomingCents > pilotCapCents
+      ) {
         resolvedEntryType = MilestoneActivityEntryType.OVER_CAP_PENDING;
-        const remaining = Math.max(0, (capCents - currentCents) / 100);
+        const remaining = Math.max(
+          0,
+          (pilotCapCents - pilotBillableCents) / 100,
+        );
         const trimmedNoteLength = params.note?.trim().length ?? 0;
         if (trimmedNoteLength < MILESTONE_REVISION_NOTE_MIN_LENGTH) {
           throw new AppError(
             400,
             "OVER_CAP_NOTE_REQUIRED",
-            `Logging ${params.hoursLogged}h exceeds the remaining billable cap (${remaining}h). A variance note of at least ${MILESTONE_REVISION_NOTE_MIN_LENGTH} characters is required.`,
+            `Logging ${params.hoursLogged}h exceeds the remaining pilot billable cap (${remaining}h). A variance note of at least ${MILESTONE_REVISION_NOTE_MIN_LENGTH} characters is required.`,
           );
         }
       } else {

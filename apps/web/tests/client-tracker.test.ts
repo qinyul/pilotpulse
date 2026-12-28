@@ -64,14 +64,11 @@ function makeMilestone(overrides: Partial<MilestoneDetail> = {}): MilestoneDetai
 }
 
 describe('PP-120: Client Live Pilot Tracker Components', () => {
-  it('PilotBudgetTracker renders billable burn strictly, ignores nonBillableHours, and shows separate pending overrun badge while pilot is OK', () => {
+  it('PilotBudgetTracker renders Within Budget + Non-Billable Isolation without Pending Overrun badge', () => {
     const html = renderToStaticMarkup(
       React.createElement(PilotBudgetTracker, {
         summary: makeSummary({
           totalNonBillableHours: 10,
-          totalOverCapPendingHours: 3,
-          hasPendingOverCap: true,
-          pendingOverCapMilestoneCount: 1,
         }),
         milestones: [
           makeMilestone({
@@ -97,11 +94,10 @@ describe('PP-120: Client Live Pilot Tracker Components', () => {
     expect(html).toContain('8h / 20h burned (40%)');
     expect(html).toContain('12h remaining');
     expect(html).toContain('Within Budget');
-    expect(html).toContain('Pending Overrun Review');
-    expect(html).toContain('1 milestone has pending overrun (3h) awaiting review.');
+    expect(html).not.toContain('Pending Overrun Review');
   });
 
-  it('PilotBudgetTracker renders WARNING_80 and CAP_REACHED states accurately', () => {
+  it('PilotBudgetTracker renders WARNING_80 and CAP_REACHED + Pending Overrun Review states accurately', () => {
     const warningHtml = renderToStaticMarkup(
       React.createElement(PilotBudgetTracker, {
         summary: makeSummary({
@@ -124,13 +120,17 @@ describe('PP-120: Client Live Pilot Tracker Components', () => {
           remainingBillableHours: 0,
           utilizationPercent: 100,
           warningLevel: 'CAP_REACHED',
+          hasPendingOverCap: true,
+          pendingOverCapMilestoneCount: 1,
+          totalOverCapPendingHours: 3,
         }),
         milestones: [],
         loading: false,
       }),
     );
     expect(capHtml).toContain('Cap Reached (100%)');
-    expect(capHtml).not.toContain('Pending Overrun Review');
+    expect(capHtml).toContain('Pending Overrun Review');
+    expect(capHtml).toContain('1 milestone has pending overrun (3h) awaiting review.');
   });
 
   it('CurationSlaBadge renders healthy, warning, and breached SLA states', () => {
