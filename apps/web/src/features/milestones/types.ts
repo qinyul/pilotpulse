@@ -1,6 +1,10 @@
 import type {
+  LogMilestoneHoursInput,
+  MilestoneActivityEntryType,
   MilestoneActivityLogItem,
+  MilestoneCapSummary,
   MilestoneDetail,
+  MilestoneHoursCategory,
   MilestoneStatus,
   ReviewMilestoneInput,
   SubmitMilestoneInput,
@@ -44,4 +48,26 @@ export interface MilestoneChecklistProps {
   userRole: UserRole;
   canUpdate?: boolean;
   canReview?: boolean;
+}
+
+export interface LogMilestoneHoursResult {
+  milestone: MilestoneDetail;
+  entryType: MilestoneActivityEntryType;
+  capSummary: MilestoneCapSummary;
+  remainingCapHours: number;
+  pilotCapHours: number;
+}
+
+export interface LogHoursFormProps {
+  milestoneId: string;
+  remainingCapHours: number;
+  initialCategory?: MilestoneHoursCategory;
+  initialHours?: string;
+  initialNote?: string;
+  submitting?: boolean;
+  serverError?: { code?: string; message: string } | null;
+  onSubmitHours: (
+    milestoneId: string,
+    payload: LogMilestoneHoursInput,
+  ) => Promise<LogMilestoneHoursResult | null>;
 }

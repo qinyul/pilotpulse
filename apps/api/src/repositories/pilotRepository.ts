@@ -1,5 +1,9 @@
 import { PilotStatus, UserRole, type Prisma } from "@prisma/client";
-import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "@pilotpulse/shared";
+import {
+  AUDIT_ACTIONS,
+  AUDIT_ENTITY_TYPES,
+  ERROR_CODES,
+} from "@pilotpulse/shared";
 import {
   assertValidPilotTransition,
   computeCurationDeadline,
@@ -7,6 +11,7 @@ import {
 import { recordAuditLog } from "../lib/auditLogger";
 import { withUserRls } from "../lib/prisma";
 import { AppError } from "../middleware/errorHandler";
+import type { PilotHoursCapBelowLoggedDetails } from "../types/milestones";
 import type {
   PilotAuditRecordData,
   PilotCreateRecordData,
@@ -42,6 +47,34 @@ export const pilotSelect = {
     },
   },
 } as const;
+
+export async function assertPilotHoursCapNotBelowLogged(
+  tx: Prisma.TransactionClient,
+  pilotId: string,
+  requestedHoursCap: number,
+): Promise<void> {
+  const rows = await tx.$queryRaw<
+    Array<{ total_billable: Prisma.Decimal | string | number }>
+  >`SELECT COALESCE(SUM(logged_hours), 0) AS total_billable FROM public.milestones WHERE pilot_id = ${pilotId}::uuid`;
+
+  const currentLoggedHours = Number(rows[0]?.total_billable ?? 0);
+  const requestedCents = Math.round(requestedHoursCap * 100);
+  const loggedCents = Math.round(currentLoggedHours * 100);
+
+  if (requestedCents < loggedCents) {
+    const details: PilotHoursCapBelowLoggedDetails = {
+      pilotId,
+      requestedHoursCap,
+      currentLoggedHours,
+    };
+    throw new AppError(
+      400,
+      ERROR_CODES.pilot_hours_cap_below_logged,
+      `Hours cap (${requestedHoursCap}h) cannot be lower than already logged billable hours (${currentLoggedHours}h).`,
+      details,
+    );
+  }
+}
 
 export const pilotRepository = {
   async findManyByFilter(

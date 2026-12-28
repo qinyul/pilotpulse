@@ -160,6 +160,8 @@ export const milestoneService = {
       milestone: attachLatestRevisionFeedback(result.milestone),
       entryType: result.entryType,
       capSummary,
+      remainingCapHours: result.remainingCapHours,
+      pilotCapHours: result.pilotCapHours,
     };
   },
 

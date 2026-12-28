@@ -96,6 +96,11 @@ export const SHARED_CONSTANTS = {
     "COMPLETED": "COMPLETED",
     "CANCELLED": "CANCELLED"
   },
+  "error_codes": {
+    "over_cap_note_required": "OVER_CAP_NOTE_REQUIRED",
+    "pilot_hours_cap_exceeded": "PILOT_HOURS_CAP_EXCEEDED",
+    "pilot_hours_cap_below_logged": "PILOT_HOURS_CAP_BELOW_LOGGED"
+  },
   "milestone_activity_entry_types": {
     "WORKFLOW": "WORKFLOW",
     "BILLABLE": "BILLABLE",

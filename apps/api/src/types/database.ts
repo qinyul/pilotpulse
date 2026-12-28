@@ -14,3 +14,15 @@ export interface DatabaseErrorLike {
   };
   message?: unknown;
 }
+
+export interface MappedDbError {
+  statusCode: number;
+  code: string;
+  message: string;
+}
+
+export interface DbErrorLogContext {
+  pilotId?: string;
+  milestoneId?: string;
+  actorId?: string;
+}

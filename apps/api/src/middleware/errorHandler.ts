@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
+import { mapPostgresCheckViolation } from '../lib/dbErrorMapper';
 import { logger } from '../lib/logger';
 import type { DatabaseErrorLike } from '../types/database';
 
@@ -36,10 +37,6 @@ function isPostgresInsufficientPrivilege(err: unknown): boolean {
   return hasPostgresSqlState(err, '42501');
 }
 
-function isPostgresCheckViolation(err: unknown): boolean {
-  return hasPostgresSqlState(err, '23514');
-}
-
 function isPrismaNotFound(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
   return (err as DatabaseErrorLike).code === 'P2025';
@@ -56,7 +53,7 @@ function isZodError(err: unknown): err is ZodError {
 
 export function errorHandler(
   err: unknown,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction,
 ): void {
@@ -71,11 +68,23 @@ export function errorHandler(
     return;
   }
 
-  if (isPostgresCheckViolation(err)) {
-    res.status(400).json({
+  const paramString = (val: unknown): string | undefined =>
+    typeof val === 'string' ? val : undefined;
+
+  const checkViolation = mapPostgresCheckViolation(err, {
+    pilotId:
+      paramString(req.params?.pilotId) ??
+      (req.baseUrl.includes('/pilots') ? paramString(req.params?.id) : undefined),
+    milestoneId:
+      paramString(req.params?.milestoneId) ??
+      (req.baseUrl.includes('/milestones') ? paramString(req.params?.id) : undefined),
+    actorId: req.user?.sub,
+  });
+  if (checkViolation) {
+    res.status(checkViolation.statusCode).json({
       error: {
-        code: 'CHECK_CONSTRAINT_VIOLATION',
-        message: 'Input violates a database integrity constraint',
+        code: checkViolation.code,
+        message: checkViolation.message,
       },
     });
     return;

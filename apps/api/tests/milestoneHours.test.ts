@@ -304,6 +304,8 @@ describe('PP-118: Hours Logging & Pilot Ledger Summary Endpoints', () => {
 
     expect(res.status).toBe(201);
     expect(res.body.data.entryType).toBe(MilestoneActivityEntryType.BILLABLE);
+    expect(res.body.data.pilotCapHours).toBe(20);
+    expect(res.body.data.remainingCapHours).toBe(12);
     expect(res.body.data.capSummary.warningLevel).toBe('WARNING_80');
     expect(txMilestoneUpdateMock).toHaveBeenCalledWith({
       where: { id: MILESTONE_ID },

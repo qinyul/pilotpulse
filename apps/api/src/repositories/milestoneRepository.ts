@@ -7,6 +7,7 @@ import {
 import {
   AUDIT_ACTIONS,
   AUDIT_ENTITY_TYPES,
+  ERROR_CODES,
   MILESTONE_REVISION_NOTE_MIN_LENGTH,
   getAllowedMilestoneTransitions,
   type MilestoneHoursCategory,
@@ -321,7 +322,7 @@ export const milestoneRepository = {
         if (trimmedNoteLength < MILESTONE_REVISION_NOTE_MIN_LENGTH) {
           throw new AppError(
             400,
-            "OVER_CAP_NOTE_REQUIRED",
+            ERROR_CODES.over_cap_note_required,
             `Logging ${params.hoursLogged}h exceeds the remaining pilot billable cap (${remaining}h). A variance note of at least ${MILESTONE_REVISION_NOTE_MIN_LENGTH} characters is required.`,
           );
         }
@@ -409,10 +410,22 @@ export const milestoneRepository = {
         select: milestoneSelect,
       });
 
+      const pilotCapHours = pilotCapCents / 100;
+      const updatedPilotBillableCents =
+        resolvedEntryType === MilestoneActivityEntryType.BILLABLE
+          ? pilotBillableCents + incomingCents
+          : pilotBillableCents;
+      const remainingCapHours = Math.max(
+        0,
+        (pilotCapCents - updatedPilotBillableCents) / 100,
+      );
+
       return {
         milestone: refreshed,
         entryType: resolvedEntryType,
         overCapPendingHours: Number(pendingAgg._sum.hoursLogged ?? 0),
+        remainingCapHours,
+        pilotCapHours,
       };
     });
   },
