@@ -24,19 +24,21 @@ class PilotRequestReadModel(Base):
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
     organization_id: Mapped[UUID] = mapped_column("org_id", PG_UUID(as_uuid=True))
-    created_by_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True))
+    created_by_id: Mapped[UUID] = mapped_column("created_by", PG_UUID(as_uuid=True))
     title: Mapped[str] = mapped_column(Text)
-    description: Mapped[str] = mapped_column(Text)
+    description: Mapped[str] = mapped_column("brief", Text)
     required_skills: Mapped[list[str]] = mapped_column(ARRAY(Text))
-    budget_hours: Mapped[int] = mapped_column(Integer)
+    budget_hours: Mapped[Decimal] = mapped_column("hours_cap", Numeric(8, 2), nullable=False)
     duration_weeks: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    budget_usd_cap: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    budget_usd_cap: Mapped[Decimal | None] = mapped_column(
+        "budget_usd_cap", Numeric(12, 2), nullable=True
+    )
     target_start_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     status: Mapped[PilotStatus] = mapped_column(
-        SAEnum(PilotStatus, name="PilotStatus", native_enum=True, create_type=False)
+        SAEnum(PilotStatus, name="pilot_status", native_enum=True, create_type=False)
     )
     curation_deadline_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
+        "sla_deadline_at", DateTime(timezone=True), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

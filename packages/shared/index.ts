@@ -81,6 +81,8 @@ export const AUDIT_ACTIONS = SHARED_CONSTANTS.audit_actions;
 
 export const MILESTONE_STATUSES = SHARED_CONSTANTS.milestone_statuses;
 
+export const PILOT_STATUSES = SHARED_CONSTANTS.pilot_statuses;
+
 export const MILESTONE_ACTIVITY_ENTRY_TYPES = SHARED_CONSTANTS.milestone_activity_entry_types;
 
 export const PERMISSIONS = SHARED_CONSTANTS.permissions;

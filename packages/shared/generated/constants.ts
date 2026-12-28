@@ -89,6 +89,13 @@ export const SHARED_CONSTANTS = {
     "APPROVED": "APPROVED",
     "COMPLETED": "COMPLETED"
   },
+  "pilot_statuses": {
+    "DRAFT": "DRAFT",
+    "CURATING": "CURATING",
+    "ACTIVE_PILOT": "ACTIVE_PILOT",
+    "COMPLETED": "COMPLETED",
+    "CANCELLED": "CANCELLED"
+  },
   "milestone_activity_entry_types": {
     "WORKFLOW": "WORKFLOW",
     "BILLABLE": "BILLABLE",

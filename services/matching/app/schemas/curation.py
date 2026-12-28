@@ -25,7 +25,7 @@ class PilotSpecOut(BaseModel):
     title: str
     description: str
     required_skills: list[str]
-    budget_hours: int
+    budget_hours: Decimal
     duration_weeks: int | None = None
     budget_usd_cap: Decimal | None = None
     target_start_date: datetime | None = None

@@ -63,7 +63,7 @@ export const pilotService = {
   async createPilotForUser(user: AuthUser, rawBody: unknown, ipAddress?: string | null) {
     const organizationId = user.organizationId!;
     const payload = createPilotRequestSchema.parse(rawBody);
-    const budgetHours = Math.round(payload.budget_hours_cap);
+    const budgetHours = payload.budget_hours_cap;
 
     const pilot = await pilotRepository.createWithAudit(
       user.supabaseUserId,
@@ -101,7 +101,7 @@ export const pilotService = {
         title: pilot.title,
         status: 'DRAFT',
         durationWeeks: payload.duration_weeks,
-        budgetHoursCap: pilot.budgetHours,
+        budgetHoursCap: Number(pilot.budgetHours),
         budgetUsdCap: payload.budget_usd_cap,
         requiredSkills: payload.required_skills,
         targetStartDate: payload.target_start_date,

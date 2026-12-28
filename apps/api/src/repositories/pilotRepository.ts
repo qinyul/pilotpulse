@@ -80,7 +80,7 @@ export const pilotRepository = {
         previousState: null,
         newState: {
           status: audit.status,
-          budgetHours: created.budgetHours,
+          budgetHours: Number(created.budgetHours),
           durationWeeks: audit.durationWeeks,
           budgetUsdCap: audit.budgetUsdCap,
           targetStartDate: audit.targetStartDate,
@@ -88,7 +88,7 @@ export const pilotRepository = {
         ipAddress: audit.ipAddress ?? null,
         metadata: {
           status: audit.status,
-          budgetHours: created.budgetHours,
+          budgetHours: Number(created.budgetHours),
           durationWeeks: audit.durationWeeks,
           budgetUsdCap: audit.budgetUsdCap,
           targetStartDate: audit.targetStartDate,
