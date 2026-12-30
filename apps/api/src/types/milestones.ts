@@ -10,7 +10,8 @@ export interface PilotHoursCapBelowLoggedDetails {
 export interface LogHoursResponse<TMilestone = unknown> {
   milestone: TMilestone;
   entryType: MilestoneActivityEntryType;
-  capSummary: MilestoneCapSummary;
+  pilotCapSummary: MilestoneCapSummary;
+  milestoneEstimateSummary: MilestoneCapSummary;
   remainingCapHours: number;
   pilotCapHours: number;
 }

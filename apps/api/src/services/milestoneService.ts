@@ -149,7 +149,15 @@ export const milestoneService = {
       ipAddress: ipAddress ?? null,
     });
 
-    const capSummary = calculateBudgetCapSummary({
+    const pilotCapSummary = calculateBudgetCapSummary({
+      capHours: result.pilotCapHours,
+      billableHours: result.pilotTotalBillableHours,
+      nonBillableHours: 0,
+      overCapPendingHours: result.overCapPendingHours,
+      includePendingOverCap: false,
+    });
+
+    const milestoneEstimateSummary = calculateBudgetCapSummary({
       capHours: Number(result.milestone.estimatedHours),
       billableHours: Number(result.milestone.loggedHours),
       nonBillableHours: Number(result.milestone.nonBillableHours),
@@ -159,7 +167,8 @@ export const milestoneService = {
     return {
       milestone: attachLatestRevisionFeedback(result.milestone),
       entryType: result.entryType,
-      capSummary,
+      pilotCapSummary,
+      milestoneEstimateSummary,
       remainingCapHours: result.remainingCapHours,
       pilotCapHours: result.pilotCapHours,
     };

@@ -420,10 +420,13 @@ export const milestoneRepository = {
         (pilotCapCents - updatedPilotBillableCents) / 100,
       );
 
+      const pilotTotalBillableHours = updatedPilotBillableCents / 100;
+
       return {
         milestone: refreshed,
         entryType: resolvedEntryType,
         overCapPendingHours: Number(pendingAgg._sum.hoursLogged ?? 0),
+        pilotTotalBillableHours,
         remainingCapHours,
         pilotCapHours,
       };

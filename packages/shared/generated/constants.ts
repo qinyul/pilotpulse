@@ -111,5 +111,11 @@ export const SHARED_CONSTANTS = {
   "milestone_hours_categories": {
     "BILLABLE": "BILLABLE",
     "NON_BILLABLE": "NON_BILLABLE"
+  },
+  "budget_cap_warning_levels": {
+    "OK": "OK",
+    "WARNING_80": "WARNING_80",
+    "CAP_REACHED": "CAP_REACHED",
+    "OVER_CAP": "OVER_CAP"
   }
 } as const;

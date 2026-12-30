@@ -89,6 +89,8 @@ export const MILESTONE_ACTIVITY_ENTRY_TYPES = SHARED_CONSTANTS.milestone_activit
 
 export const MILESTONE_HOURS_CATEGORIES = SHARED_CONSTANTS.milestone_hours_categories;
 
+export const BUDGET_CAP_WARNING_LEVELS = SHARED_CONSTANTS.budget_cap_warning_levels;
+
 export const PERMISSIONS = SHARED_CONSTANTS.permissions;
 
 /**

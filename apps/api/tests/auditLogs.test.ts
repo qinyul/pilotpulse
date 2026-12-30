@@ -16,7 +16,6 @@ const {
   txQueryRawMock,
   txMilestoneUpdateMock,
   txMilestoneFindUniqueOrThrowMock,
-  txActivityCreateMock,
   txActivityAggregateMock,
   transactionMock,
 } = vi.hoisted(() => {

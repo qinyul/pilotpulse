@@ -4,6 +4,7 @@ import { MilestoneActivityEntryType, MilestoneStatus, UserRole } from '@prisma/c
 import {
   AUDIT_ACTIONS,
   AUDIT_ENTITY_TYPES,
+  BUDGET_CAP_WARNING_LEVELS,
   PERMISSIONS,
   calculateBudgetCapSummary,
   logMilestoneHoursSchema,
@@ -306,7 +307,16 @@ describe('PP-118: Hours Logging & Pilot Ledger Summary Endpoints', () => {
     expect(res.body.data.entryType).toBe(MilestoneActivityEntryType.BILLABLE);
     expect(res.body.data.pilotCapHours).toBe(20);
     expect(res.body.data.remainingCapHours).toBe(12);
-    expect(res.body.data.capSummary.warningLevel).toBe('WARNING_80');
+    expect(res.body.data.capSummary).toBeUndefined();
+    expect(res.body.data.pilotCapSummary).toMatchObject({
+      utilizationPercent: 40,
+      remainingBillableHours: 12,
+      warningLevel: BUDGET_CAP_WARNING_LEVELS.OK,
+    });
+    expect(res.body.data.milestoneEstimateSummary).toMatchObject({
+      utilizationPercent: 80,
+      warningLevel: BUDGET_CAP_WARNING_LEVELS.WARNING_80,
+    });
     expect(txMilestoneUpdateMock).toHaveBeenCalledWith({
       where: { id: MILESTONE_ID },
       data: { loggedHours: { increment: 2 } },
@@ -351,6 +361,9 @@ describe('PP-118: Hours Logging & Pilot Ledger Summary Endpoints', () => {
 
     expect(res.status).toBe(201);
     expect(res.body.data.entryType).toBe(MilestoneActivityEntryType.NON_BILLABLE);
+    expect(res.body.data.pilotCapSummary.billableHours).toBe(10);
+    expect(res.body.data.milestoneEstimateSummary.billableHours).toBe(10);
+    expect(res.body.data.milestoneEstimateSummary.nonBillableHours).toBe(1.5);
     expect(txMilestoneUpdateMock).toHaveBeenCalledWith({
       where: { id: MILESTONE_ID },
       data: { nonBillableHours: { increment: 1.5 } },
@@ -415,7 +428,9 @@ describe('PP-118: Hours Logging & Pilot Ledger Summary Endpoints', () => {
 
     expect(res.status).toBe(201);
     expect(res.body.data.entryType).toBe(MilestoneActivityEntryType.OVER_CAP_PENDING);
-    expect(res.body.data.capSummary.warningLevel).toBe('OVER_CAP');
+    expect(res.body.data.milestoneEstimateSummary.warningLevel).toBe(
+      BUDGET_CAP_WARNING_LEVELS.OVER_CAP,
+    );
     expect(txMilestoneUpdateMock).not.toHaveBeenCalled();
     expect(txActivityCreateMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -635,7 +650,12 @@ describe('PP-118: Hours Logging & Pilot Ledger Summary Endpoints', () => {
 
     expect(res.status).toBe(201);
     expect(res.body.data.entryType).toBe(MilestoneActivityEntryType.BILLABLE);
-    expect(res.body.data.capSummary.warningLevel).toBe('CAP_REACHED');
+    expect(res.body.data.pilotCapSummary.warningLevel).toBe(
+      BUDGET_CAP_WARNING_LEVELS.CAP_REACHED,
+    );
+    expect(res.body.data.milestoneEstimateSummary.warningLevel).toBe(
+      BUDGET_CAP_WARNING_LEVELS.CAP_REACHED,
+    );
     expect(txTalentFindUniqueMock).not.toHaveBeenCalled();
   });
 
@@ -673,5 +693,116 @@ describe('PP-118: Hours Logging & Pilot Ledger Summary Endpoints', () => {
       data: { loggedHours: { increment: 3 } },
       select: { loggedHours: true, nonBillableHours: true },
     });
+  });
+
+  it('triggers pilot-level WARNING_80 at 16h/20h and CAP_REACHED at 20h/20h with remainingCapHours === 0', async () => {
+    mockTalentAuth();
+    mockLogHoursLocks({
+      pilotHoursCap: '20.00',
+      milestone: {
+        status: MilestoneStatus.IN_PROGRESS,
+        estimated_hours: '20.00',
+        logged_hours: '14.00',
+      },
+      pilotTotalBillable: '14.00',
+    });
+    txMilestoneUpdateMock.mockResolvedValue({ loggedHours: '16.00', nonBillableHours: '0.00' });
+    txActivityAggregateMock.mockResolvedValue({ _sum: { hoursLogged: 0 } });
+    txMilestoneFindUniqueOrThrowMock.mockResolvedValue({
+      id: MILESTONE_ID,
+      estimatedHours: '20.00',
+      loggedHours: '16.00',
+      nonBillableHours: '0.00',
+      activityLogs: [],
+    });
+
+    const app = createApp();
+    const res80 = await request(app)
+      .post(`/api/milestones/${MILESTONE_ID}/hours`)
+      .set('Authorization', 'Bearer talent-token')
+      .send({ category: 'BILLABLE', hoursLogged: 2, loggedDate: '2026-12-29' });
+
+    expect(res80.status).toBe(201);
+    expect(res80.body.data.pilotCapSummary.warningLevel).toBe(
+      BUDGET_CAP_WARNING_LEVELS.WARNING_80,
+    );
+    expect(res80.body.data.milestoneEstimateSummary.warningLevel).toBe(
+      BUDGET_CAP_WARNING_LEVELS.WARNING_80,
+    );
+    expect(res80.body.data.remainingCapHours).toBe(4);
+
+    // Now hit 20h / 20h (100%)
+    mockLogHoursLocks({
+      pilotHoursCap: '20.00',
+      milestone: {
+        status: MilestoneStatus.IN_PROGRESS,
+        estimated_hours: '20.00',
+        logged_hours: '16.00',
+      },
+      pilotTotalBillable: '16.00',
+    });
+    txMilestoneUpdateMock.mockResolvedValue({ loggedHours: '20.00', nonBillableHours: '0.00' });
+    txMilestoneFindUniqueOrThrowMock.mockResolvedValue({
+      id: MILESTONE_ID,
+      estimatedHours: '20.00',
+      loggedHours: '20.00',
+      nonBillableHours: '0.00',
+      activityLogs: [],
+    });
+
+    const res100 = await request(app)
+      .post(`/api/milestones/${MILESTONE_ID}/hours`)
+      .set('Authorization', 'Bearer talent-token')
+      .send({ category: 'BILLABLE', hoursLogged: 4, loggedDate: '2026-12-29' });
+
+    expect(res100.status).toBe(201);
+    expect(res100.body.data.pilotCapSummary.warningLevel).toBe(
+      BUDGET_CAP_WARNING_LEVELS.CAP_REACHED,
+    );
+    expect(res100.body.data.milestoneEstimateSummary.warningLevel).toBe(
+      BUDGET_CAP_WARNING_LEVELS.CAP_REACHED,
+    );
+    expect(res100.body.data.remainingCapHours).toBe(0);
+  });
+
+  it('decouples pilot WARNING_80 from milestone estimate pacing when sibling milestones push pilot burn to 80%', async () => {
+    const siblingLoggedHours = 10;
+    const milestoneLoggedHours = 4;
+    const pilotTotalBillable = siblingLoggedHours + milestoneLoggedHours;
+
+    mockTalentAuth();
+    mockLogHoursLocks({
+      pilotHoursCap: '20.00',
+      milestone: {
+        status: MilestoneStatus.IN_PROGRESS,
+        estimated_hours: '10.00',
+        logged_hours: milestoneLoggedHours.toFixed(2),
+      },
+      pilotTotalBillable: pilotTotalBillable.toFixed(2),
+    });
+    txMilestoneUpdateMock.mockResolvedValue({ loggedHours: '6.00', nonBillableHours: '0.00' });
+    txActivityAggregateMock.mockResolvedValue({ _sum: { hoursLogged: 0 } });
+    txMilestoneFindUniqueOrThrowMock.mockResolvedValue({
+      id: MILESTONE_ID,
+      estimatedHours: '10.00',
+      loggedHours: '6.00',
+      nonBillableHours: '0.00',
+      activityLogs: [],
+    });
+
+    const app = createApp();
+    const res = await request(app)
+      .post(`/api/milestones/${MILESTONE_ID}/hours`)
+      .set('Authorization', 'Bearer talent-token')
+      .send({ category: 'BILLABLE', hoursLogged: 2, loggedDate: '2026-12-29' });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.pilotCapSummary.warningLevel).toBe(
+      BUDGET_CAP_WARNING_LEVELS.WARNING_80,
+    );
+    expect(res.body.data.milestoneEstimateSummary.warningLevel).toBe(
+      BUDGET_CAP_WARNING_LEVELS.OK,
+    );
+    expect(res.body.data.remainingCapHours).toBe(4);
   });
 });

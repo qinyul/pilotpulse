@@ -12,7 +12,8 @@ export interface HoursToastFeedback {
 export interface LogMilestoneHoursResult {
   milestone: MilestoneDetail;
   entryType: MilestoneActivityEntryType;
-  capSummary: MilestoneCapSummary;
+  pilotCapSummary: MilestoneCapSummary;
+  milestoneEstimateSummary: MilestoneCapSummary;
   remainingCapHours: number;
   pilotCapHours: number;
 }
